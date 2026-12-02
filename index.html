@@ -1252,6 +1252,7 @@ function save() {
 }
 
 const state = load();
+syncWeekOverlay();
 let selected = todayKey();
 let editing = false;
 let tab = "program";
@@ -2339,37 +2340,109 @@ function editBody(sid, items) {
     `<button type="button" class="rm" data-remove="${i}" aria-label="Remove ${esc(it.n)}">×</button></div>`
   ).join("");
   const cust = isCustom(state.program);
-  const ids = Object.keys(SESSIONS).filter((id) => id.indexOf("c:") !== 0);
+  const progMode = cust && editScope === "program";
+  const ids = Object.keys(SESSIONS).filter((id) => id.indexOf("c:") !== 0 && id.indexOf("w:") !== 0);
+  const bsid = baseOf(sid);
   const dkey = state.program + "|" + selected;
-  if (sessCatSel.key !== dkey) sessCatSel = { key: dkey, cat: sessCat(sid) };
+  if (sessCatSel.key !== dkey) sessCatSel = { key: dkey, cat: sessCat(bsid) };
   const catList = SESS_CATS.filter((c) => ids.some((id) => sessCat(id) === c));
   if (catList.indexOf(sessCatSel.cat) < 0) sessCatSel.cat = catList[0];
   const inCat = ids.filter((id) => sessCat(id) === sessCatSel.cat);
   const titleCount = {};
   inCat.forEach((id) => { titleCount[SESSIONS[id].title] = (titleCount[SESSIONS[id].title] || 0) + 1; });
   const catHtml = `<label for="sessCat">Category</label><select id="sessCat">${catList.map((c) => `<option value="${esc(c)}"${c === sessCatSel.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
-  const hasCur = !cust && inCat.indexOf(sid) >= 0;
-  const groups = (cust ? `<option value="" selected>Replace with a copy of...</option><optgroup label="Blank"><option value="__blankgym">Blank gym day</option><option value="__blankrun">Blank run or cardio day</option></optgroup>` : (hasCur ? "" : `<option value="" selected>Choose a session</option>`)) +
-    inCat.map((id) => `<option value="${id}"${!cust && id === sid ? " selected" : ""}>${esc(sessLabel(id, titleCount))}</option>`).join("");
-  return rows +
-    `<div class="add"><select class="nm" id="newSel" aria-label="Add an exercise">${exOptions("", true)}</select>` +
+  const hasCur = !cust && inCat.indexOf(bsid) >= 0;
+  const groups = (progMode ? `<option value="" selected>Replace with a copy of...</option><optgroup label="Blank"><option value="__blankgym">Blank gym day</option><option value="__blankrun">Blank run or cardio day</option></optgroup>` : (hasCur ? "" : `<option value="" selected>Choose a session</option>`)) +
+    inCat.map((id) => `<option value="${id}"${!progMode && id === bsid ? " selected" : ""}>${esc(sessLabel(id, titleCount))}</option>`).join("");
+  const add = `<div class="add"><select class="nm" id="newSel" aria-label="Add an exercise">${exOptions("", true)}</select>` +
     `<input class="nm" id="newName" type="text" placeholder="Or type your own name" autocomplete="off">` +
-    `<input id="newSets" type="text" placeholder="3 x 10" autocomplete="off"><button type="button" class="btn" data-add="1">Add</button></div>` +
-    (cust
-      ? `<div class="ctl">${catHtml}<label for="sessSel">Change ${FULL[selected]}</label><select id="sessSel">${groups}</select></div>` + customControls() +
-        `<p class="tip">This program is yours. Edits save to your account and only change this program.</p>`
-      : `<div class="ctl">${catHtml}<label for="sessSel">Session for ${FULL[selected]}</label><select id="sessSel">${groups}</select>` +
-        `<button type="button" class="reset" data-reset="session">Reset this session's exercises</button>` +
-        `<button type="button" class="reset" data-reset="day">Reset ${FULL[selected]} to the default session</button></div>` +
-        `<div class="ctl">${resetProgramHtml()}</div>` +
-        `<p class="tip">Edits save on this device. Use the arrows to reorder. Exercise changes apply to every day that uses the session.</p>`);
+    `<input id="newSets" type="text" placeholder="3 x 10" autocomplete="off"><button type="button" class="btn" data-add="1">Add</button></div>`;
+  const scopeHtml = cust ? `<div class="ctl"><label for="editScope">Changes apply to</label><select id="editScope"><option value="week"${progMode ? "" : " selected"}>This week only, resets next week</option><option value="program"${progMode ? " selected" : ""}>Whole program, every week</option></select></div>` : "";
+  const note = editNote ? `<p class="tip">${esc(editNote)}</p>` : "";
+  if (progMode) {
+    return rows + add + scopeHtml +
+      `<div class="ctl">${catHtml}<label for="sessSel">Change ${FULL[selected]}</label><select id="sessSel">${groups}</select></div>` + customControls() +
+      `<p class="tip">These changes are saved to this program and apply every week.</p>` + note;
+  }
+  const ov = overlayId(selected);
+  return rows + add + scopeHtml +
+    `<div class="ctl">${catHtml}<label for="sessSel">Session for ${FULL[selected]}</label><select id="sessSel">${groups}</select>` +
+    (ov ? `<button type="button" class="reset" data-reset="overlay">Undo this week's changes for ${FULL[selected]}</button>` : "") + `</div>` +
+    (cust ? customControls() : `<div class="ctl"><button type="button" class="btn2" data-keepprog="1">Keep these changes as my own program</button><p class="hint" id="keepMsg">Saves a new custom copy of this program that you can edit for every week. This one stays as it is.</p></div><div class="ctl">${resetProgramHtml()}</div>`) +
+    `<p class="tip">Changes here apply to ${FULL[selected]} only and go back to the program next week. Your logged weights and history are kept.</p>` + note;
 }
 
 function dayDate(day) { const w = weekDays()[day]; return w ? w.ds : entryDate(); }
 function doneKey(sid, item, ds) { return (ds || dayDate(selected)) + "|" + sid + "|" + slug(item.n); }
 
 function getItems(sid) { return state.custom.sessions[sid] || SESSIONS[sid].items; }
+
+/* ---- This-week-only edits: one temporary copy of a session per day, thrown away when the week changes ---- */
+let editScope = "week";
+let editNote = "";
+let ovNew = false;
+function overlayId(day) {
+  const wk = state.custom.wk;
+  if (!wk || typeof wk !== "object" || wk.w !== weekKey() || !wk.d) return null;
+  const id = (wk.d[state.program] || {})[day];
+  return id && SESSIONS[id] ? id : null;
+}
+function baseOf(sid) { const wk = state.custom.wk; return (wk && wk.t && wk.t[sid]) || sid; }
+function syncWeekOverlay() {
+  const c = state.custom;
+  if (!c.sessions || typeof c.sessions !== "object") c.sessions = {};
+  let changed = false;
+  if (c.wk && (typeof c.wk !== "object" || c.wk.w !== weekKey())) {
+    const t = (c.wk && c.wk.t) || {};
+    Object.keys(t).forEach((id) => { delete SESSIONS[id]; delete c.sessions[id]; });
+    delete c.wk; changed = true;
+  }
+  Object.keys(c.sessions).forEach((k) => { if (k.indexOf("w:") === 0 && !(c.wk && c.wk.t && c.wk.t[k])) { delete c.sessions[k]; changed = true; } });
+  if (c.wk && c.wk.t) {
+    Object.keys(c.wk.t).forEach((id) => {
+      const base = SESSIONS[c.wk.t[id]];
+      if (!base) {
+        Object.keys(c.wk.d || {}).forEach((pid) => Object.keys(c.wk.d[pid]).forEach((d) => { if (c.wk.d[pid][d] === id) delete c.wk.d[pid][d]; }));
+        delete c.wk.t[id]; delete c.sessions[id]; delete SESSIONS[id]; changed = true; return;
+      }
+      SESSIONS[id] = Object.assign({}, base, { items: c.sessions[id] || base.items });
+    });
+  }
+  if (changed) save();
+}
+function dropDayOverlay(day, pid) {
+  const c = state.custom, wk = c.wk, p = pid || state.program;
+  if (!wk || !wk.d || !wk.d[p]) return;
+  const id = wk.d[p][day];
+  if (!id) return;
+  delete wk.d[p][day]; delete wk.t[id]; delete c.sessions[id]; delete SESSIONS[id];
+}
+function makeDayOverlay(day, baseSid) {
+  syncWeekOverlay();
+  const c = state.custom, p = state.program;
+  if (!c.wk || c.wk.w !== weekKey()) c.wk = { w: weekKey(), d: {}, t: {} };
+  if (!c.wk.d[p]) c.wk.d[p] = {};
+  const old = c.wk.d[p][day];
+  if (old && SESSIONS[old] && !baseSid) return old;
+  const base = baseSid || baseOf(getSid(day));
+  if (old) dropDayOverlay(day);
+  if (!c.wk.d[p]) c.wk.d[p] = {};
+  const id = "w:" + p + "~" + day + "~" + base;
+  const items = getItems(base).map((it) => Object.assign({}, it));
+  c.sessions[id] = items; c.wk.t[id] = base; c.wk.d[p][day] = id;
+  SESSIONS[id] = Object.assign({}, SESSIONS[base], { items });
+  const ds = dayDate(day), pre = ds + "|" + base + "|";
+  Object.keys(state.done).forEach((k) => { if (k.indexOf(pre) === 0) state.done[ds + "|" + id + "|" + k.slice(pre.length)] = true; });
+  ovNew = true;
+  return id;
+}
+function editSid() {
+  if (isCustom(state.program) && editScope === "program") return baseOf(getSid(selected));
+  return overlayId(selected) || makeDayOverlay(selected);
+}
 function getSid(day) {
+  const oid = overlayId(day);
+  if (oid) return oid;
   const v = (state.custom.week[state.program] || {})[day];
   return SESSIONS[v] ? v : PROGRAMS[state.program].week[day];
 }
@@ -2883,10 +2956,16 @@ function effectiveWeek(pid) {
   DAY_KEYS.forEach((d) => { out[d] = SESSIONS[ov[d]] ? ov[d] : base[d]; });
   return out;
 }
-function copyProgram(pid) {
+function weekNow(pid) {
+  if (pid !== state.program) return effectiveWeek(pid);
+  const out = {};
+  DAY_KEYS.forEach((d) => { out[d] = getSid(d); });
+  return out;
+}
+function copyProgram(pid, useWeek) {
   const prog = PROGRAMS[pid];
   const combat = !!(PROGRAM_META[pid] || {}).combat;
-  const ew = effectiveWeek(pid);
+  const ew = useWeek ? weekNow(pid) : effectiveWeek(pid);
   const week = {}, sessions = {}, keys = {};
   let n = 0;
   DAY_KEYS.forEach((d) => {
@@ -2905,6 +2984,24 @@ function copyProgram(pid) {
     week[d] = keys[sid];
   });
   return { week, sessions, runWith: prog.runWith ? Object.assign({}, prog.runWith) : undefined };
+}
+function keepAsCustom() {
+  const msg = document.getElementById("keepMsg");
+  if (state.customPrograms.length >= MAX_CUSTOM) { if (msg) msg.textContent = "You can keep up to " + MAX_CUSTOM + " custom and shared programs. Delete one first."; return; }
+  const prev = state.program;
+  const c0 = copyProgram(prev, true);
+  const id = newId();
+  const map = {};
+  DAY_KEYS.forEach((d) => { if (c0.week[d]) map[getSid(d)] = "c:" + id + ":" + c0.week[d]; });
+  const nm = PROGRAMS[prev].name.replace(/ \(custom\)$/, "").slice(0, 31) + " (custom)";
+  state.customPrograms.push({ id, name: nm, blurb: "Your own program.", week: c0.week, sessions: c0.sessions, runWith: c0.runWith });
+  registerCustom(state.customPrograms);
+  DAY_KEYS.forEach((d) => dropDayOverlay(d, prev));
+  state.program = "c:" + id;
+  copyTicks(map);
+  editScope = "week";
+  editNote = "Saved as " + nm + ". You are now on the new program. The original is unchanged.";
+  save(); render();
 }
 function startDay(pid) {
   const w = PROGRAMS[pid].week;
@@ -3132,7 +3229,7 @@ function aiNormPlan(p) {
 // Only changes that are safe to apply get through: gym days, real exercises, sane plans, capped size.
 function cleanAiChanges(raw) {
   const list = raw && Array.isArray(raw.changes) ? raw.changes.slice(0, 20) : [];
-  const ew = effectiveWeek(state.program);
+  const ew = weekNow(state.program);
   const lib = {}, known = {};
   LIBRARY.forEach((n) => { lib[n.toLowerCase()] = n; });
   DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => { known[i.n.toLowerCase()] = i.n; }));
@@ -3186,7 +3283,7 @@ function aiEditPayload(req) {
   const byPart = {};
   LIBRARY.filter((n) => !isAvoided(n)).forEach((n) => { const k = partOf(n); (byPart[k] = byPart[k] || []).push(n); });
   const sg = c.signals || {};
-  const ew = effectiveWeek(state.program), names = new Set(), rw = {};
+  const ew = weekNow(state.program), names = new Set(), rw = {};
   DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => names.add(i.n)));
   names.forEach((n) => { const h = state.history[slug(n)]; if (!h) return; const w = h.e.filter((x) => x.kg > 0).slice(-4).map((x) => x.kg); if (w.length) rw[n] = w; });
   return {
@@ -3245,17 +3342,23 @@ function aiChangeText(c) {
   if (c.op === "replace") return d + ": replace " + c.remove + " with " + c.add + ", " + c.plan;
   return d + ": change " + c.exercise + " to " + c.plan;
 }
+function aiScopeNote() {
+  const sc = (aiEdit && aiEdit.scope) || "week";
+  if (sc === "week") return "Only this week changes. Next week goes back to your program, so it is good for a light week or a one-off swap. Undo is available.";
+  return isCustom(state.program)
+    ? "Changes go into this program for every week, and you can undo them."
+    : "This is a built-in program, so your changes are saved as a new custom copy for every week. The original stays as it is.";
+}
 function aiEditView() {
   const a = aiEdit || { status: "idle", changes: [], request: "", msg: "", summary: "", undo: null };
   const prog = PROGRAMS[state.program];
-  const note = isCustom(state.program)
-    ? "Changes go into this program, and you can undo them."
-    : "This is a built-in program, so your changes are saved as a new copy. The original stays as it is.";
+  const note = aiScopeNote();
   let h = `<section class="hcard"><h3 class="hn">Ask AI to edit your program</h3>` +
     `<p class="hd">${esc(prog.name)}. Tell the AI what you want changed. It suggests, you choose, and nothing changes until you tap Apply. ${note} Each suggestion uses one of your daily credits.</p>` +
     `<div class="chips">${AI_EDIT_CHIPS.map((t) => `<button type="button" class="chip" data-aichip="${esc(t)}">${esc(t)}</button>`).join("")}</div>` +
     `<div class="ctl2 mt12"><label for="aiReq">What do you want changed?</label>` +
     `<input id="aiReq" type="text" maxlength="200" value="${esc(a.request || "")}" placeholder="For example: swap incline press, add more upper chest" autocomplete="off"></div>` +
+    `<div class="ctl2"><label for="aiScope">Apply changes to</label><select id="aiScope"><option value="week"${(a.scope || "week") === "week" ? " selected" : ""}>This week only, resets next week</option><option value="program"${a.scope === "program" ? " selected" : ""}>${isCustom(state.program) ? "This program, every week" : "A new custom program, every week"}</option></select><p class="hint" id="aiScopeNote">${esc(note)}</p></div>` +
     `<button type="button" class="btn gbtn" data-aisuggest="1"${a.status === "loading" ? " disabled" : ""}>Suggest changes</button>` +
     `<p class="iout" id="aiMsg">${esc(a.msg || "")}</p>`;
   if (a.status === "preview" && a.changes.length) {
@@ -3272,7 +3375,33 @@ function aiApply() {
   const picks = Array.prototype.map.call(document.querySelectorAll("[data-aichg]:checked"), (e) => a.changes[Number(e.dataset.aichg)]).filter(Boolean);
   const msg = document.getElementById("aiMsg");
   if (!picks.length) { msg.textContent = "Tick at least one change."; return; }
+  const applyOp = (arr, c) => {
+    const find = (n) => arr.findIndex((it) => it.n === n);
+    if (c.op === "add") arr.push({ n: c.exercise, s: c.plan, chest: CHEST.has(c.exercise) });
+    else if (c.op === "remove") { const i = find(c.exercise); if (i >= 0) arr.splice(i, 1); }
+    else if (c.op === "replace") { const i = find(c.remove); if (i >= 0) arr[i] = { n: c.add, s: c.plan, chest: CHEST.has(c.add) }; }
+    else if (c.op === "plan") { const i = find(c.exercise); if (i >= 0) arr[i] = Object.assign({}, arr[i], { s: c.plan }); }
+    return arr;
+  };
   let undo;
+  if ((a.scope || "week") === "week") {
+    const prog = state.program;
+    const wk0 = state.custom.wk && state.custom.wk.w === weekKey() ? state.custom.wk : null;
+    const snapD = JSON.parse(JSON.stringify((wk0 && wk0.d && wk0.d[prog]) || {}));
+    const snapItems = {}, snapT = {};
+    Object.keys(snapD).forEach((d) => { const id = snapD[d]; snapItems[id] = JSON.parse(JSON.stringify(state.custom.sessions[id] || [])); snapT[id] = wk0.t[id]; });
+    undo = { kind: "week", pid: prog, d: snapD, items: snapItems, t: snapT };
+    picks.forEach((c) => {
+      const sid = overlayId(c.day) || makeDayOverlay(c.day);
+      state.custom.sessions[sid] = applyOp(getItems(sid).slice(), c);
+    });
+    ovNew = false;
+    syncWeekOverlay();
+    a.status = "done"; a.undo = undo; a.changes = [];
+    a.msg = "Done. " + picks.length + " change" + (picks.length === 1 ? "" : "s") + " applied to this week only. Next week goes back to your program.";
+    save(); render(); window.scrollTo(0, 0);
+    return;
+  }
   if (isCustom(state.program)) {
     const snap = {};
     const ew0 = effectiveWeek(state.program);
@@ -3284,11 +3413,13 @@ function aiApply() {
   } else {
     if (state.customPrograms.length >= MAX_CUSTOM) { msg.textContent = "You can keep up to " + MAX_CUSTOM + " custom and shared programs. Delete one first."; return; }
     const prev = state.program;
-    const c0 = copyProgram(prev);
+    const c0 = copyProgram(prev, true);
     const id = newId();
-    const tickMap = sidMap(prev, "c:" + id, c0.week);
-    state.customPrograms.push({ id, name: PROGRAMS[prev].name.slice(0, 35) + " (AI)", blurb: "Edited with AI.", week: c0.week, sessions: c0.sessions, runWith: c0.runWith, aiFrom: prev, ticksFixed: true });
+    const tickMap = {};
+    DAY_KEYS.forEach((d) => { if (c0.week[d]) tickMap[getSid(d)] = "c:" + id + ":" + c0.week[d]; });
+    state.customPrograms.push({ id, name: PROGRAMS[prev].name.replace(/ \(custom\)$/, "").slice(0, 31) + " (custom)", blurb: "Edited with AI.", week: c0.week, sessions: c0.sessions, runWith: c0.runWith, aiFrom: prev, ticksFixed: true });
     registerCustom(state.customPrograms);
+    DAY_KEYS.forEach((d) => dropDayOverlay(d, prev));
     state.program = "c:" + id;
     copyTicks(tickMap);
     undo = { kind: "copy", pid: "c:" + id, prev };
@@ -3296,13 +3427,7 @@ function aiApply() {
   const ew = effectiveWeek(state.program);
   picks.forEach((c) => {
     const sid = ew[c.day];
-    const arr = getItems(sid).slice();
-    const find = (n) => arr.findIndex((it) => it.n === n);
-    if (c.op === "add") arr.push({ n: c.exercise, s: c.plan, chest: CHEST.has(c.exercise) });
-    else if (c.op === "remove") { const i = find(c.exercise); if (i >= 0) arr.splice(i, 1); }
-    else if (c.op === "replace") { const i = find(c.remove); if (i >= 0) arr[i] = { n: c.add, s: c.plan, chest: CHEST.has(c.add) }; }
-    else if (c.op === "plan") { const i = find(c.exercise); if (i >= 0) arr[i] = Object.assign({}, arr[i], { s: c.plan }); }
-    state.custom.sessions[sid] = arr;
+    state.custom.sessions[sid] = applyOp(getItems(sid).slice(), c);
   });
   a.status = "done"; a.undo = undo; a.changes = [];
   a.msg = undo.kind === "copy"
@@ -3314,6 +3439,18 @@ function aiUndo() {
   const a = aiEdit;
   if (!a || !a.undo) return;
   const u = a.undo;
+  if (u.kind === "week") {
+    const wk = state.custom.wk;
+    if (wk && wk.w === weekKey()) {
+      const keep = new Set(Object.keys(u.d).map((d) => u.d[d]));
+      Object.keys((wk.d && wk.d[u.pid]) || {}).forEach((d) => { if (!keep.has(wk.d[u.pid][d])) dropDayOverlay(d, u.pid); });
+      wk.d[u.pid] = JSON.parse(JSON.stringify(u.d));
+      Object.keys(u.items).forEach((id) => { state.custom.sessions[id] = u.items[id]; wk.t[id] = u.t[id]; });
+    }
+    a.status = "idle"; a.undo = null; a.changes = []; a.msg = "Undone.";
+    syncWeekOverlay(); save(); render();
+    return;
+  }
   if (u.kind === "edit") {
     if (!PROGRAMS[u.pid]) { a.msg = "Could not undo."; render(); return; }
     Object.keys(u.snap).forEach((sid) => { if (u.snap[sid]) state.custom.sessions[sid] = u.snap[sid]; else delete state.custom.sessions[sid]; });
@@ -3779,6 +3916,7 @@ function dayPartial(d, wd) {
 
 function render() {
   repairAiTicks();
+  syncWeekOverlay();
   syncGoal();
   syncCombat();
   if (!pview && incomingData) pview = "import";
@@ -3790,7 +3928,7 @@ function render() {
   if (pview === "recs") { $app.innerHTML = topbar() + recsView(); return; }
   const prog = PROGRAMS[state.program];
   const today = todayKey();
-  const sid = getSid(selected);
+  const sid = (editing && editScope === "program" && isCustom(state.program)) ? baseOf(getSid(selected)) : getSid(selected);
   const s = SESSIONS[sid];
   const items = getItems(sid);
   const c = counts(sid);
@@ -3943,13 +4081,13 @@ $app.addEventListener("click", (e) => {
   }
   const dl = e.target.closest("[data-del]");
   if (dl) { pendingDel = dl.dataset.del; render(); return; }
-  if (e.target.closest("[data-edit]")) { customIdx = -1; editing = !editing; render(); return; }
+  if (e.target.closest("[data-edit]")) { customIdx = -1; editing = !editing; editScope = "week"; editNote = ""; render(); return; }
   const mv = e.target.closest("[data-move]");
   if (mv) {
     const parts = mv.dataset.move.split("|");
     const i = Number(parts[0]);
     const j = i + Number(parts[1]);
-    const sid = getSid(selected);
+    const sid = editSid();
     const arr = getItems(sid).slice();
     if (j < 0 || j >= arr.length) return;
     const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
@@ -3958,7 +4096,7 @@ $app.addEventListener("click", (e) => {
   }
   const rm = e.target.closest("[data-remove]");
   if (rm) {
-    const sid = getSid(selected);
+    const sid = editSid();
     const arr = getItems(sid).slice();
     customIdx = -1;
     arr.splice(Number(rm.dataset.remove), 1);
@@ -3968,11 +4106,14 @@ $app.addEventListener("click", (e) => {
     const n = document.getElementById("newName").value.trim() || document.getElementById("newSel").value;
     if (!n) return;
     const sets = document.getElementById("newSets").value.trim() || "3 x 10";
-    const sid = getSid(selected);
+    const sid = editSid();
     state.custom.sessions[sid] = getItems(sid).concat([{ n, s: sets, chest: CHEST.has(n) }]);
     save(); render(); return;
   }
+  const kp = e.target.closest("[data-keepprog]");
+  if (kp) { keepAsCustom(); return; }
   const rs = e.target.closest("[data-reset]");
+  if (rs && rs.dataset.reset === "overlay") { dropDayOverlay(selected); editNote = ""; save(); render(); return; }
   if (rs) {
     const sid = getSid(selected);
     if (rs.dataset.reset === "session") delete state.custom.sessions[sid];
@@ -4053,12 +4194,14 @@ $app.addEventListener("change", (e) => {
     save(); render(); return;
   }
   if (e.target.id === "bodyDay") { state.bodyDay = e.target.value; save(); render(); return; }
+  if (e.target.id === "editScope") { editScope = e.target.value === "program" ? "program" : "week"; customIdx = -1; render(); return; }
+  if (e.target.id === "aiScope") { if (aiEdit) aiEdit.scope = e.target.value === "program" ? "program" : "week"; const n2 = document.getElementById("aiScopeNote"); if (n2) n2.textContent = aiScopeNote(); return; }
   if (e.target.id === "sessCat") { sessCatSel = { key: state.program + "|" + selected, cat: e.target.value }; render(); return; }
   if (e.target.id === "sessSel") {
     if (!e.target.value) return;
-    if (isCustom(state.program)) { cloneIntoCustom(state.program, selected, e.target.value); return; }
-    const wk = state.custom.week[state.program] = state.custom.week[state.program] || {};
-    wk[selected] = e.target.value; save(); render(); return;
+    if (isCustom(state.program) && editScope === "program") { cloneIntoCustom(state.program, selected, e.target.value); return; }
+    if (e.target.value.indexOf("__blank") === 0 || !SESSIONS[e.target.value]) return;
+    makeDayOverlay(selected, e.target.value); ovNew = false; save(); render(); return;
   }
   const sel = e.target.closest("[data-esel]");
   if (sel) {
@@ -4069,15 +4212,15 @@ $app.addEventListener("change", (e) => {
       if (f) f.focus();
       return;
     }
-    const sid = getSid(selected);
+    const sid = editSid();
     const arr = getItems(sid).slice();
     arr[i] = Object.assign({}, arr[i], { n: sel.value, chest: CHEST.has(sel.value), alt: arr[i].alt === sel.value ? arr[i].n : arr[i].alt });
-    state.custom.sessions[sid] = arr; save(); return;
+    state.custom.sessions[sid] = arr; save(); if (ovNew) { ovNew = false; render(); } return;
   }
   const en = e.target.closest("[data-ename]");
   const es = e.target.closest("[data-esets]");
   if (en || es) {
-    const sid = getSid(selected);
+    const sid = editSid();
     const arr = getItems(sid).slice();
     if (en) {
       const i = Number(en.dataset.ename);
@@ -4092,7 +4235,7 @@ $app.addEventListener("change", (e) => {
       if (!v) { render(); return; }
       arr[i] = Object.assign({}, arr[i], { s: v });
     }
-    state.custom.sessions[sid] = arr; save(); return;
+    state.custom.sessions[sid] = arr; save(); if (ovNew) { ovNew = false; render(); } return;
   }
   const cb = e.target.closest("[data-done]");
   if (!cb) return;
@@ -4196,6 +4339,7 @@ function normalizeState(b) {
   if (!b.custom || typeof b.custom !== "object") b.custom = {};
   if (!b.custom.sessions || typeof b.custom.sessions !== "object") b.custom.sessions = {};
   if (!b.custom.week || typeof b.custom.week !== "object") b.custom.week = {};
+  if (b.custom.wk && (typeof b.custom.wk !== "object" || !b.custom.wk.d || !b.custom.wk.t)) delete b.custom.wk;
   migrateDone(b);
   pruneDone(b);
   migrateLegacy(b);
@@ -4234,6 +4378,7 @@ function mergeState(loc, remote) {
   out.combat.sort((p, q) => p.id - q.id);
   if (!out.combatSport && loc.combatSport) out.combatSport = loc.combatSport;
   out.custom.sessions = Object.assign({}, loc.custom.sessions, out.custom.sessions);
+  if (loc.custom.wk && loc.custom.wk.w === weekKey() && loc.custom.wk.d && loc.custom.wk.t) out.custom.wk = loc.custom.wk;
   Object.keys(loc.custom.week).forEach((p) => {
     out.custom.week[p] = Object.assign({}, loc.custom.week[p], out.custom.week[p]);
   });
