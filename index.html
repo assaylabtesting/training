@@ -957,6 +957,7 @@ SESSIONS.shoulders.items = [
   I("Cable crunch", "3 x 10-12", { alt: "Pallof press" }), I("Cable woodchop", "2 x 10 per side")];
 ["push", "pushN"].forEach((sid) => editItems(sid, (a) => setItem(dropItem(a, "Cable lateral raise"), "Lateral raise", { s: "4 x 12-15" })));
 editItems("shoulderArms", (a) => setItem(a, "Lateral raise", { s: "3 x 15" }));
+["push", "pushN", "chest", "chestG"].forEach((sid) => editItems(sid, (a) => a.map((i) => (i.n === "Low-incline DB press" ? Object.assign({}, i, { alt: "Chest dip" }) : i))));
 editItems("fbAN", (a) => setItem(a, "Weighted pull-up", { s: "4 x 8-10" }));
 editItems("fbCN", (a) => setItem(setItem(a, "Neutral-grip pulldown", { s: "3 x 10-12" }), "Standing calf raise", { s: "2 x 12-15" }));
 // Once-a-week leg days (normal programs only): about 10 quad sets and 6 hamstring sets, one squat pattern
@@ -1112,6 +1113,8 @@ function registerCustom(list) {
 }
 
 const LEGACY_NAMES = {
+  "Chest dips": "Chest dip", "chest dips": "Chest dip", "Chest Dips": "Chest dip", "chest dip": "Chest dip",
+  "Pull ups": "Pull-up", "Pull-ups": "Pull-up", "Pullups": "Pull-up", "Chin ups": "Chin-up", "Chin-ups": "Chin-up", "Chinups": "Chin-up",
   "Leg press (moderate)": "Leg press",
   "Weighted pull-up or pulldown": "Weighted pull-up",
   "Squat or hack squat": "Hack squat",
@@ -2206,13 +2209,27 @@ const LIBRARY = [
   "Biceps curl", "Triceps pushdown", "Hammer curl", "Overhead triceps extension",
   "Goblet squat", "Dumbbell Romanian deadlift", "Dumbbell bench press", "Push-up", "Dumbbell shoulder press", "Dumbbell row", "Dumbbell lunge", "Glute bridge", "Plank",
   "Hip abduction machine", "Cable glute kickback",
-  "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise"
+  "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise",
+  "Chest dip", "Machine chest press", "Close-grip bench press", "Pull-up", "Chin-up", "Machine row",
+  "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug", "Machine shoulder press", "Pike push-up",
+  "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip", "Reverse lunge",
+  "Split squat", "Good morning", "Trap bar deadlift", "Sumo deadlift", "Leg press calf raise", "Tibialis raise",
+  "Bodyweight squat", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"
 ];
 const CHEST = new Set(["Incline press (30°)", "Low-incline DB press", "Smith incline press", "Incline machine press", "Low-to-high cable fly", "Incline cable fly"]);
 
 let customIdx = -1;
 
-const LIB_GROUPS = [["Chest", 0, 8], ["Back", 8, 14], ["Legs", 14, 22], ["Hamstrings and glutes", 22, 29], ["Shoulders", 29, 33], ["Calves, core and neck", 33, 40], ["Strength lifts", 40, 45], ["Arms", 45, 49], ["Home and dumbbell", 49, 58], ["More hips and glutes", 58, 64]];
+const LIB_GROUPS = [["Chest", 0, 8], ["Back", 8, 14], ["Legs", 14, 22], ["Hamstrings and glutes", 22, 29], ["Shoulders", 29, 33], ["Calves, core and neck", 33, 40], ["Strength lifts", 40, 45], ["Arms", 45, 49], ["Home and dumbbell", 49, 58]];
+const LIB_EXTRA = {
+  "Hamstrings and glutes": ["Hip abduction machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"],
+  "Chest": ["Chest dip", "Machine chest press"],
+  "Back": ["Pull-up", "Chin-up", "Machine row", "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug"],
+  "Shoulders": ["Machine shoulder press", "Pike push-up"],
+  "Arms": ["Close-grip bench press", "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip"],
+  "Legs": ["Reverse lunge", "Split squat", "Bodyweight squat"],
+  "Calves, core and neck": ["Leg press calf raise", "Tibialis raise", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"]
+};
 
 function exOptions(cur, forAdd) {
   let html = forAdd
@@ -2220,12 +2237,40 @@ function exOptions(cur, forAdd) {
     : (!cur || LIBRARY.includes(cur) ? "" : `<option value="${esc(cur)}" selected>${esc(cur)}</option>`);
   html += LIB_GROUPS.map((g) =>
     `<optgroup label="${g[0]}">` +
-    LIBRARY.slice(g[1], g[2]).map((n) => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("") +
+    LIBRARY.slice(g[1], g[2]).concat(LIB_EXTRA[g[0]] || []).map((n) => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("") +
     `</optgroup>`
   ).join("");
   if (!forAdd) html += `<option value="__custom__">Type your own...</option>`;
   return html;
 }
+
+const SESS_CATS = ["Full body", "Upper / lower", "Anterior / posterior", "Push / pull / legs", "Body part split", "Strength", "Beginner", "At home", "Glute focus", "Runner strength", "Running", "Combat", "Rest"];
+function sessCat(id) {
+  const ss = SESSIONS[id];
+  if (!ss) return "Rest";
+  if (ss.kind === "run") return "Running";
+  if (ss.kind === "combat") return "Combat";
+  if (ss.kind === "rest") return "Rest";
+  if (/^(gLow|gUp|hLow|hUp)/.test(id)) return "Glute focus";
+  if (/^(push|pull|legs|upperP|lowerP)/.test(id)) return "Push / pull / legs";
+  if (/^(upper|lower)/.test(id)) return "Upper / lower";
+  if (/^(ant|post)/.test(id)) return "Anterior / posterior";
+  if (/^fb/.test(id)) return "Full body";
+  if (/^(chest|back|shoulders|shoulderArms|arms)/.test(id)) return "Body part split";
+  if (/^str/.test(id)) return "Strength";
+  if (/^beg/.test(id)) return "Beginner";
+  if (/^home/.test(id)) return "At home";
+  if (/^runner/.test(id)) return "Runner strength";
+  return "Other";
+}
+const SESS_FORK_LABEL = { legsH: "heavy, once a week", fb2A: "2-day", fb2B: "2-day", chestG: "with arms", backG: "with arms" };
+function sessLabel(id, counts) {
+  const t = SESSIONS[id].title;
+  if (counts[t] < 2) return t;
+  if (SESS_FORK_LABEL[id]) return t + " (" + SESS_FORK_LABEL[id] + ")";
+  return t + (/[NG]$/.test(id) ? " (standard)" : " (combat version)");
+}
+let sessCatSel = { key: "", cat: "" };
 
 function editBody(sid, items) {
   const rows = items.map((it, i) =>
@@ -2240,19 +2285,25 @@ function editBody(sid, items) {
   ).join("");
   const cust = isCustom(state.program);
   const ids = Object.keys(SESSIONS).filter((id) => id.indexOf("c:") !== 0);
-  const groups = (cust ? `<option value="" selected>Replace with a copy of...</option><optgroup label="Blank"><option value="__blankgym">Blank gym day</option><option value="__blankrun">Blank run or cardio day</option></optgroup>` : "") + [["gym", "Gym"], ["run", "Running"], ["combat", "Combat"], ["rest", "Rest"]].map(([k, l]) =>
-    `<optgroup label="${l}">` +
-    ids.filter((id) => SESSIONS[id].kind === k).map((id) => `<option value="${id}"${!cust && id === sid ? " selected" : ""}>${esc(SESSIONS[id].title)}</option>`).join("") +
-    `</optgroup>`
-  ).join("");
+  const dkey = state.program + "|" + selected;
+  if (sessCatSel.key !== dkey) sessCatSel = { key: dkey, cat: sessCat(sid) };
+  const catList = SESS_CATS.filter((c) => ids.some((id) => sessCat(id) === c));
+  if (catList.indexOf(sessCatSel.cat) < 0) sessCatSel.cat = catList[0];
+  const inCat = ids.filter((id) => sessCat(id) === sessCatSel.cat);
+  const titleCount = {};
+  inCat.forEach((id) => { titleCount[SESSIONS[id].title] = (titleCount[SESSIONS[id].title] || 0) + 1; });
+  const catHtml = `<label for="sessCat">Category</label><select id="sessCat">${catList.map((c) => `<option value="${esc(c)}"${c === sessCatSel.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+  const hasCur = !cust && inCat.indexOf(sid) >= 0;
+  const groups = (cust ? `<option value="" selected>Replace with a copy of...</option><optgroup label="Blank"><option value="__blankgym">Blank gym day</option><option value="__blankrun">Blank run or cardio day</option></optgroup>` : (hasCur ? "" : `<option value="" selected>Choose a session</option>`)) +
+    inCat.map((id) => `<option value="${id}"${!cust && id === sid ? " selected" : ""}>${esc(sessLabel(id, titleCount))}</option>`).join("");
   return rows +
     `<div class="add"><select class="nm" id="newSel" aria-label="Add an exercise">${exOptions("", true)}</select>` +
     `<input class="nm" id="newName" type="text" placeholder="Or type your own name" autocomplete="off">` +
     `<input id="newSets" type="text" placeholder="3 x 10" autocomplete="off"><button type="button" class="btn" data-add="1">Add</button></div>` +
     (cust
-      ? `<div class="ctl"><label for="sessSel">Change ${FULL[selected]}</label><select id="sessSel">${groups}</select></div>` + customControls() +
+      ? `<div class="ctl">${catHtml}<label for="sessSel">Change ${FULL[selected]}</label><select id="sessSel">${groups}</select></div>` + customControls() +
         `<p class="tip">This program is yours. Edits save to your account and only change this program.</p>`
-      : `<div class="ctl"><label for="sessSel">Session for ${FULL[selected]}</label><select id="sessSel">${groups}</select>` +
+      : `<div class="ctl">${catHtml}<label for="sessSel">Session for ${FULL[selected]}</label><select id="sessSel">${groups}</select>` +
         `<button type="button" class="reset" data-reset="session">Reset this session's exercises</button>` +
         `<button type="button" class="reset" data-reset="day">Reset ${FULL[selected]} to the default session</button></div>` +
         `<div class="ctl">${resetProgramHtml()}</div>` +
@@ -2383,17 +2434,40 @@ function insightSignals() {
 
 const BODY_PART = {};
 [
-  ["chest", ["Incline press (30\u00b0)", "Low-incline DB press", "Smith incline press", "Incline machine press", "Low-to-high cable fly", "Incline cable fly", "Pec deck fly", "Deficit push-up", "Barbell bench press", "Dumbbell bench press", "Push-up"]],
-  ["back", ["Weighted pull-up", "Lat pulldown", "Neutral-grip pulldown", "Chest-supported row", "One-arm row", "Seated cable row", "Barbell row", "Dumbbell row", "Back extension"]],
-  ["shoulders", ["Lateral raise", "Cable lateral raise", "Rear delt fly", "Face pull", "Overhead press", "Dumbbell shoulder press"]],
-  ["arms", ["Biceps curl", "Triceps pushdown", "Hammer curl", "Overhead triceps extension"]],
-  ["quads", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Leg extension", "Spanish squat hold", "Slow step-downs (3 sec lowering)", "Backward sled drag"]],
-  ["hamstrings and glutes", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Hip thrust", "Glute bridge", "Seated leg curl", "Lying leg curl", "Nordic curl", "Hip abduction machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise"]],
-  ["calves", ["Standing calf raise", "Seated calf raise"]],
-  ["core", ["Cable crunch", "Pallof press", "Cable woodchop", "Hanging leg raise", "Plank"]],
+  ["chest", ["Incline press (30\u00b0)", "Low-incline DB press", "Smith incline press", "Incline machine press", "Low-to-high cable fly", "Incline cable fly", "Pec deck fly", "Deficit push-up", "Barbell bench press", "Dumbbell bench press", "Push-up", "Chest dip", "Machine chest press"]],
+  ["back", ["Weighted pull-up", "Lat pulldown", "Neutral-grip pulldown", "Chest-supported row", "One-arm row", "Seated cable row", "Barbell row", "Dumbbell row", "Back extension", "Pull-up", "Chin-up", "Machine row", "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug"]],
+  ["shoulders", ["Lateral raise", "Cable lateral raise", "Rear delt fly", "Face pull", "Overhead press", "Dumbbell shoulder press", "Machine shoulder press", "Pike push-up"]],
+  ["arms", ["Biceps curl", "Triceps pushdown", "Hammer curl", "Overhead triceps extension", "Close-grip bench press", "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip"]],
+  ["quads", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Leg extension", "Spanish squat hold", "Slow step-downs (3 sec lowering)", "Backward sled drag", "Reverse lunge", "Split squat", "Bodyweight squat"]],
+  ["hamstrings and glutes", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Hip thrust", "Glute bridge", "Seated leg curl", "Lying leg curl", "Nordic curl", "Hip abduction machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"]],
+  ["calves", ["Standing calf raise", "Seated calf raise", "Leg press calf raise", "Tibialis raise"]],
+  ["core", ["Cable crunch", "Pallof press", "Cable woodchop", "Hanging leg raise", "Plank", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"]],
   ["neck", ["Neck flexion/extension (band)"]]
 ].forEach((g) => g[1].forEach((n) => { BODY_PART[n] = g[0]; }));
 function partOf(n) { return BODY_PART[n] || "other"; }
+const MOVEMENT = {};
+[
+  ["chest press", ["Incline press (30°)", "Low-incline DB press", "Smith incline press", "Incline machine press", "Barbell bench press", "Dumbbell bench press", "Push-up", "Deficit push-up", "Chest dip", "Machine chest press"]],
+  ["chest fly", ["Low-to-high cable fly", "Incline cable fly", "Pec deck fly"]],
+  ["vertical pull", ["Weighted pull-up", "Lat pulldown", "Neutral-grip pulldown", "Pull-up", "Chin-up", "Straight-arm pulldown"]],
+  ["row", ["Chest-supported row", "One-arm row", "Seated cable row", "Barbell row", "Dumbbell row", "Machine row", "T-bar row", "Inverted row"]],
+  ["shoulder press", ["Overhead press", "Dumbbell shoulder press", "Machine shoulder press", "Pike push-up"]],
+  ["side raise", ["Lateral raise", "Cable lateral raise"]],
+  ["rear delt", ["Rear delt fly", "Face pull"]],
+  ["biceps curl", ["Biceps curl", "Hammer curl", "Preacher curl", "Incline dumbbell curl", "Cable curl"]],
+  ["triceps extension", ["Triceps pushdown", "Overhead triceps extension", "Skull crusher"]],
+  ["triceps press", ["Close-grip bench press", "Bench dip"]],
+  ["squat", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bodyweight squat"]],
+  ["lunge", ["Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Reverse lunge", "Split squat"]],
+  ["hinge", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Trap bar deadlift", "Sumo deadlift", "Good morning", "Single-leg Romanian deadlift"]],
+  ["leg curl", ["Seated leg curl", "Lying leg curl", "Nordic curl"]],
+  ["hip thrust", ["Hip thrust", "Glute bridge", "Dumbbell hip thrust", "Single-leg glute bridge"]],
+  ["hip abduction", ["Hip abduction machine", "Cable glute kickback", "Side-lying leg raise"]],
+  ["calf raise", ["Standing calf raise", "Seated calf raise", "Leg press calf raise"]],
+  ["core flexion", ["Cable crunch", "Hanging leg raise", "Hanging knee raise", "Ab wheel rollout"]],
+  ["core rotation", ["Pallof press", "Cable woodchop"]],
+  ["core stability", ["Plank", "Dead bug", "Side plank"]]
+].forEach((g) => g[1].forEach((n) => { MOVEMENT[n] = g[0]; }));
 function plannedSets(plan) {
   const m = /^\s*(\d+)(?:\s*-\s*\d+)?\s*x/i.exec(String(plan || ""));
   return m ? Number(m[1]) : 0;
@@ -2407,9 +2481,9 @@ function isAvoided(name) {
   return avoidList().some((a) => n === a || n.indexOf(a) > -1);
 }
 function swapOptionsFor(name, inProgram) {
-  const part = partOf(name);
-  if (part === "other") return [];
-  return LIBRARY.filter((n) => n !== name && partOf(n) === part && !inProgram.has(n) && !isAvoided(n)).slice(0, 4);
+  const mv = MOVEMENT[name];
+  if (!mv) return [];
+  return LIBRARY.filter((n) => n !== name && MOVEMENT[n] === mv && !inProgram.has(n) && !isAvoided(n)).slice(0, 4);
 }
 
 // Plain facts about the whole week. No advice: the coach decides what they mean.
@@ -2480,7 +2554,7 @@ function coachPayload() {
     delete p.runs; delete p.weeklyRunKm; delete p.runStats;
     if (p.signals) delete p.signals.running;
     const rc = p.runContext;
-    p.runContext = rc ? { weeklyGoalKm: rc.weeklyGoalKm, weekSoFarKm: rc.weekSoFarKm, kmLeftToGoalThisWeek: rc.kmLeftToGoalThisWeek, upcomingProgramRunDays: rc.upcomingProgramRunDays } : undefined;
+    p.runContext = rc ? { weeklyGoalKm: rc.weeklyGoalKm, weekSoFarKm: rc.weekSoFarKm, lastWeekKm: rc.lastWeekKm, kmLeftToGoalThisWeek: rc.kmLeftToGoalThisWeek, upcomingProgramRunDays: rc.upcomingProgramRunDays } : undefined;
   }
   const ew = effectiveWeek(state.program);
   const inProg = new Set();
@@ -2711,9 +2785,10 @@ function runCoachBasis(p) {
       (r.type ? ", tagged " + String(r.type).toLowerCase() : ""));
   });
   const c = p.runContext || {}, pr = p.profile || {};
-  if (c.weeklyGoalKm) L.push("This week: " + c.weekSoFarKm + " of " + c.weeklyGoalKm + " km. Last week: " + c.lastWeekKm + " km.");
+  if (c.weeklyGoalKm) L.push("This week: " + c.weekSoFarKm + " of " + c.weeklyGoalKm + " km." + (typeof c.lastWeekKm === "number" ? " Last week: " + c.lastWeekKm + " km." : ""));
   if (c.longestRunKm) L.push("Longest run logged: " + c.longestRunKm + " km.");
   if (pr.maxHeartRateBpm) L.push("Max heart rate used: " + pr.maxHeartRateBpm + " bpm (" + pr.maxHeartRateSource + ").");
+  L.push(pr.exercisesTheyCannotDo ? "Exercises you can't do: " + pr.exercisesTheyCannotDo + "." : "Exercises you can't do: none set. Add them in Profile so the coach never suggests them.");
   if (pr.usualWeeklyRunKm) L.push("You usually run " + pr.usualWeeklyRunKm + " km a week.");
   if (pr.usualEasyRunKm) L.push("A normal easy run for you: " + pr.usualEasyRunKm + " km.");
   if (pr.longRunStartsAtKm) L.push("A long run for you starts at: " + pr.longRunStartsAtKm + " km.");
@@ -3598,13 +3673,17 @@ function recsView() {
     `<button type="button" class="btn2 gbtn" data-pback="1">Keep my current program</button>`;
 }
 
+let progCatSel = null;
 function programMenu() {
-  const groups = FAMILIES.map((f) => {
-    const opts = Object.keys(PROGRAMS).filter((id) => (PROGRAM_META[id] || {}).family === f)
-      .map((id) => `<option value="${id}"${id === state.program ? " selected" : ""}>${esc(PROGRAMS[id].name)}</option>`).join("");
-    return opts ? `<optgroup label="${esc(f)}">${opts}</optgroup>` : "";
-  }).join("");
-  return `<label class="plabel" for="progSel">Program for the week</label><select id="progSel">${groups}</select>` +
+  const inFam = (f) => Object.keys(PROGRAMS).filter((id) => (PROGRAM_META[id] || {}).family === f);
+  const fams = FAMILIES.filter((f) => inFam(f).length);
+  const curFam = (PROGRAM_META[state.program] || {}).family;
+  const fam = progCatSel && fams.indexOf(progCatSel) >= 0 ? progCatSel : (fams.indexOf(curFam) >= 0 ? curFam : fams[0]);
+  const cats = fams.map((f) => `<option value="${esc(f)}"${f === fam ? " selected" : ""}>${esc(f)} (${inFam(f).length})</option>`).join("");
+  const opts = inFam(fam).map((id) => `<option value="${id}"${id === state.program ? " selected" : ""}>${esc(PROGRAMS[id].name)}</option>`).join("");
+  const ask = fam !== curFam ? `<option value="" selected>Choose a program</option>` : "";
+  return `<label class="plabel" for="progCat">Category</label><select id="progCat">${cats}</select>` +
+    `<label class="plabel" for="progSel">Program for the week</label><select id="progSel">${ask}${opts}</select>` +
     (user && state.profile ? `<button type="button" class="link" data-profile="recs">Recommended for you</button>` : "");
 }
 
@@ -3897,7 +3976,9 @@ $app.addEventListener("change", (e) => {
     return;
   }
   if (e.target.id === "goalsIn") { state.goals = e.target.value.trim().slice(0, 200); save(); return; }
+  if (e.target.id === "progCat") { progCatSel = e.target.value; render(); return; }
   if (e.target.id === "progSel") {
+    if (!PROGRAMS[e.target.value]) return;
     if (PROGRAMS[e.target.value]) state.program = e.target.value;
     delProgAsk = false;
     customIdx = -1; editing = false;
@@ -3909,7 +3990,9 @@ $app.addEventListener("change", (e) => {
     save(); render(); return;
   }
   if (e.target.id === "bodyDay") { state.bodyDay = e.target.value; save(); render(); return; }
+  if (e.target.id === "sessCat") { sessCatSel = { key: state.program + "|" + selected, cat: e.target.value }; render(); return; }
   if (e.target.id === "sessSel") {
+    if (!e.target.value) return;
     if (isCustom(state.program)) { cloneIntoCustom(state.program, selected, e.target.value); return; }
     const wk = state.custom.week[state.program] = state.custom.week[state.program] || {};
     wk[selected] = e.target.value; save(); render(); return;
