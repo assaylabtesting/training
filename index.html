@@ -218,6 +218,14 @@ h3{font-family:var(--display);font-weight:600;font-size:24px;margin:26px 0 8px}
 .chart.body .dot{fill:var(--run-bg)}
 .chart .gl{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
 .chart text{fill:var(--muted);font-size:11px;font-family:var(--body)}
+.chart .avgl{stroke:var(--muted);stroke-width:1;stroke-dasharray:1 4;stroke-linecap:round}
+.chart .tk{stroke:var(--line);stroke-width:1}
+.chart .pv{font-size:9.5px;fill:var(--ink)}
+.cstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}
+.cstats.big{grid-template-columns:repeat(2,1fr)}
+.cstats div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.cstats span{display:block;font-size:11px;color:var(--muted)}
+.cstats b{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-top:2px;overflow-wrap:anywhere}
 .hcard details{margin-top:6px;border-top:1px solid var(--line)}
 .hcard summary{min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--muted);cursor:pointer}
 .ent{list-style:none;margin:0;padding:0 0 6px}
@@ -1409,7 +1417,7 @@ function runsCard() {
   const all = runs.slice().reverse().map(runItem).join("");
   return `<section class="hcard"><div class="hrow"><h3 class="hn">Runs</h3><span class="hv">${fmtDur(last.sec / last.km)} /km</span></div>` +
     `<p class="hd">Latest: ${fmtKm(last.km)} km on ${fmtDate(last.d)}</p>` +
-    (runs.length > 1 ? chart(pts, "body", fmtDur) : `<p class="hint">Log another run to see your pace graph.</p>`) +
+    (runs.length > 1 ? chart(pts, "body", fmtDur, { stats: true, invert: true }) : `<p class="hint">Log another run to see your pace graph.</p>`) +
     `<p class="hd">The graph shows average pace per run. Weekly distance against ${GOAL_KM} km:</p>${wrows}` +
     `<details${pendingDel && pendingDel.indexOf("r|") === 0 ? " open" : ""}><summary>All runs (${runs.length})</summary>${all}</details></section>`;
 }
@@ -1750,11 +1758,27 @@ function combatCard() {
   ).join("");
   const hrPts = list.filter((x) => x.hr).map((x) => ({ d: x.d, kg: x.hr }));
   const all = list.slice().reverse().map(combatItem).join("");
+  const totMin = list.reduce((t, x) => t + x.min, 0);
+  const hrList = list.filter((x) => x.hr);
+  const hrAvgW = hrList.length ? Math.round(hrList.reduce((t, x) => t + x.hr * x.min, 0) / hrList.reduce((t, x) => t + x.min, 0)) : 0;
+  const mhr = effMaxHr();
+  const pct = hrAvgW && mhr ? Math.round((hrAvgW / mhr.bpm) * 100) : 0;
+  const zone = !pct ? "" : pct < 60 ? "very light" : pct < 70 ? "light" : pct < 80 ? "moderate" : pct < 90 ? "hard" : "maximal";
+  const bySport = {};
+  list.forEach((x) => { bySport[sportName(x.sport)] = (bySport[sportName(x.sport)] || 0) + x.min; });
+  const sportTxt = Object.keys(bySport).sort((a, b) => bySport[b] - bySport[a]).map((k) => k + " " + fmtMin(bySport[k])).join(", ");
+  const wkVals = Object.keys(byWeek).map((w) => byWeek[w]);
+  const cs = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  const tech = `<div class="cstats big">` +
+    cs("Sessions", list.length) + cs("Total time", fmtMin(totMin)) + cs("Avg per session", fmtMin(totMin / list.length)) +
+    cs("Avg per week", fmtMin(wkVals.reduce((t, v) => t + v, 0) / wkVals.length)) + cs("Best week", fmtMin(Math.max.apply(null, wkVals))) +
+    cs("Time-weighted HR", hrAvgW ? hrAvgW + " bpm" : "n/a") + (pct ? cs("Share of max HR", pct + "% (" + zone + ")") : "") +
+    `</div>` + `<p class="hint">By sport: ${esc(sportTxt)}.${pct ? " Max heart rate used: " + mhr.bpm + " bpm (" + esc(mhr.source) + ")." : ""}</p>`;
   return `<section class="hcard"><div class="hrow"><h3 class="hn">Combat</h3><span class="hv">${fmtMin(last.min)}</span></div>` +
     `<p class="hd">Latest: ${esc(sportName(last.sport))} on ${fmtDate(last.d)}${last.hr ? ", avg " + last.hr + " bpm" : ""}. ${fmtMin(weekMin)} this week.</p>` +
-    (list.length > 1 ? chart(list.map((x) => ({ d: x.d, kg: x.min })), "body", (v) => Math.round(v) + " min") : `<p class="hint">Log another session to see a graph.</p>`) +
-    `<p class="hd">The graph shows minutes per session. Time per week:</p>${wrows}` +
-    (hrPts.length > 1 ? `<p class="hd">Average heart rate per session</p>` + chart(hrPts, "gym", (v) => Math.round(v) + " bpm") : "") +
+    (list.length > 1 ? chart(list.map((x) => ({ d: x.d, kg: x.min })), "body", (v) => Math.round(v) + " min", { stats: true }) : `<p class="hint">Log another session to see a graph.</p>`) +
+    `<p class="hd">Minutes per session. Dashed line is the average, labels show each session. Time per week:</p>${wrows}` + tech +
+    (hrPts.length > 1 ? `<p class="hd">Average heart rate per session</p>` + chart(hrPts, "gym", (v) => Math.round(v) + " bpm", { stats: true }) : "") +
     `<details${pendingDel && pendingDel.indexOf("k|") === 0 ? " open" : ""}><summary>All sessions (${list.length})</summary>${all}</details></section>`;
 }
 
@@ -2074,29 +2098,59 @@ function deltaText(e) {
   return s + " since " + fmtDate(e[0].d);
 }
 
-function chart(pts, cls, fmt) {
+function chart(pts, cls, fmt, opt) {
   const f = fmt || fmtKg;
-  const W = 320, H = 130, L = 40, R = 14, T = 14, B = 24;
-  const ts = pts.map((p) => new Date(p.d + "T00:00:00").getTime());
-  const x0 = ts[0], x1 = ts[ts.length - 1];
+  opt = opt || {};
   const ys = pts.map((p) => p.kg);
   const lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+  const avg = ys.reduce((t, v) => t + v, 0) / ys.length;
   let y0 = lo, y1 = hi;
-  if (y1 === y0) { y0 -= 1; y1 += 1; } else { const pad = (y1 - y0) * 0.18; y0 -= pad; y1 += pad; }
+  if (y1 === y0) { y0 -= 1; y1 += 1; } else { const pad = (y1 - y0) * 0.22; y0 -= pad; y1 += pad; }
+  const ticks = hi === lo ? [hi] : [hi, lo + (hi - lo) * 2 / 3, lo + (hi - lo) / 3, lo];
+  const labW = Math.max.apply(null, ticks.concat([avg]).map((v) => String(f(v)).length));
+  const W = 320, H = 160, L = Math.max(40, Math.round(12 + labW * 6.3)), R = 14, T = 18, B = 26;
+  const ts = pts.map((p) => new Date(p.d + "T00:00:00").getTime());
+  const x0 = ts[0], x1 = ts[ts.length - 1];
   const X = (t) => (x1 === x0 ? L + (W - L - R) / 2 : L + ((t - x0) / (x1 - x0)) * (W - L - R));
-  const Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const Y = (v) => T + (opt.invert ? (v - y0) / (y1 - y0) : 1 - (v - y0) / (y1 - y0)) * (H - T - B);
   const path = pts.map((p, i) => (i ? "L" : "M") + X(ts[i]).toFixed(1) + " " + Y(p.kg).toFixed(1)).join(" ");
   const dots = pts.map((p, i) => `<circle class="dot${i === pts.length - 1 ? " last" : ""}" cx="${X(ts[i]).toFixed(1)}" cy="${Y(p.kg).toFixed(1)}" r="${i === pts.length - 1 ? 5 : 3}"></circle>`).join("");
   const area = path + " L" + X(ts[ts.length - 1]).toFixed(1) + " " + (H - B) + " L" + X(ts[0]).toFixed(1) + " " + (H - B) + " Z";
-  const lines = hi === lo ? [hi] : [hi, lo];
-  const grid = lines.map((v) =>
+  const grid = ticks.map((v) =>
     `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"></line>` +
     `<text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${f(v)}</text>`
   ).join("");
-  const xl = `<text x="${L}" y="${H - 6}" text-anchor="start">${fmtDate(pts[0].d)}</text>` +
-    `<text x="${W - R}" y="${H - 6}" text-anchor="end">${fmtDate(pts[pts.length - 1].d)}</text>`;
-  return `<svg class="chart ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line graph from ${f(pts[0].kg)} to ${f(pts[pts.length - 1].kg)}, ${fmtDate(pts[0].d)} to ${fmtDate(pts[pts.length - 1].d)}">` +
-    `${grid}<path class="area" d="${area}"></path><path class="ln" d="${path}"></path>${dots}${xl}</svg>`;
+  const avgLine = pts.length > 1 && hi !== lo
+    ? `<line class="avgl" x1="${L}" x2="${W - R}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}"></line>` : "";
+  let vals = "";
+  if (pts.length <= 8) {
+    vals = pts.map((p, i) => {
+      const x = X(ts[i]);
+      const anc = x < L + 22 ? "start" : (x > W - R - 22 ? "end" : "middle");
+      const pv = i > 0 ? pts[i - 1].kg : null, nx = i < pts.length - 1 ? pts[i + 1].kg : null;
+      const lowerVis = (a) => (opt.invert ? a < p.kg : a > p.kg);
+      const below = (pv === null || lowerVis(pv)) && (nx === null || lowerVis(nx));
+      return `<text class="pv" x="${x.toFixed(1)}" y="${(Y(p.kg) + (below ? 18 : -9)).toFixed(1)}" text-anchor="${anc}">${f(p.kg)}</text>`;
+    }).join("");
+  }
+  let xi = pts.length <= 5 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+  xi = xi.filter((v, i, arr) => arr.indexOf(v) === i);
+  const xl = xi.map((i) => {
+    const x = X(ts[i]);
+    const anc = i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle");
+    return `<line class="tk" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${H - B}" y2="${H - B + 4}"></line><text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="${anc}">${fmtDate(pts[i].d)}</text>`;
+  }).join("");
+  const svg = `<svg class="chart ${cls}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line graph from ${f(pts[0].kg)} to ${f(pts[pts.length - 1].kg)}, ${fmtDate(pts[0].d)} to ${fmtDate(pts[pts.length - 1].d)}">` +
+    `${grid}${avgLine}<path class="area" d="${area}"></path><path class="ln" d="${path}"></path>${dots}${vals}${xl}</svg>`;
+  if (!opt.stats || pts.length < 2) return svg;
+  const diff = ys[ys.length - 1] - ys[0];
+  const cell = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  return svg + `<div class="cstats">` +
+    (opt.invert ? cell("Fastest", f(lo)) + cell("Average", f(avg)) + cell("Slowest", f(hi)) +
+      cell("Trend", Math.abs(diff) < 0.5 ? "Flat" : f(Math.abs(diff)) + (diff < 0 ? " faster" : " slower")) :
+      cell("Low", f(lo)) + cell("Average", f(avg)) + cell("High", f(hi)) +
+      cell("Change", Math.abs(diff) < 0.5 ? "None" : (diff > 0 ? "+" : "-") + f(Math.abs(diff)))) +
+    `</div>`;
 }
 
 function confirmDelete(dk) {
