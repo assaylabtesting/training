@@ -2270,7 +2270,7 @@ const LIBRARY = [
   "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug", "Machine shoulder press", "Pike push-up",
   "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip", "Reverse lunge",
   "Split squat", "Good morning", "Trap bar deadlift", "Sumo deadlift", "Leg press calf raise", "Tibialis raise",
-  "Bodyweight squat", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"
+  "Bodyweight squat", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry", "Pendulum squat", "Sumo squat"
 ];
 const CHEST = new Set(["Incline press (30°)", "Low-incline DB press", "Smith incline press", "Incline machine press", "Low-to-high cable fly", "Incline cable fly"]);
 
@@ -2283,7 +2283,7 @@ const LIB_EXTRA = {
   "Back": ["Pull-up", "Chin-up", "Machine row", "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug"],
   "Shoulders": ["Machine shoulder press", "Pike push-up"],
   "Arms": ["Close-grip bench press", "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip"],
-  "Legs": ["Reverse lunge", "Split squat", "Bodyweight squat"],
+  "Legs": ["Reverse lunge", "Split squat", "Bodyweight squat", "Pendulum squat", "Sumo squat"],
   "Calves, core and neck": ["Leg press calf raise", "Tibialis raise", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"]
 };
 
@@ -2566,8 +2566,8 @@ const BODY_PART = {};
   ["back", ["Weighted pull-up", "Lat pulldown", "Neutral-grip pulldown", "Chest-supported row", "One-arm row", "Seated cable row", "Barbell row", "Dumbbell row", "Back extension", "Pull-up", "Chin-up", "Machine row", "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug"]],
   ["shoulders", ["Lateral raise", "Cable lateral raise", "Rear delt fly", "Face pull", "Overhead press", "Dumbbell shoulder press", "Machine shoulder press", "Pike push-up"]],
   ["arms", ["Biceps curl", "Triceps pushdown", "Hammer curl", "Overhead triceps extension", "Close-grip bench press", "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip"]],
-  ["quads", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Leg extension", "Spanish squat hold", "Slow step-downs (3 sec lowering)", "Backward sled drag", "Reverse lunge", "Split squat", "Bodyweight squat"]],
-  ["hamstrings and glutes", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Hip thrust", "Glute bridge", "Seated leg curl", "Lying leg curl", "Nordic curl", "Hip abduction machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"]],
+  ["quads", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Leg extension", "Spanish squat hold", "Slow step-downs (3 sec lowering)", "Backward sled drag", "Reverse lunge", "Split squat", "Bodyweight squat", "Pendulum squat", "Sumo squat"]],
+  ["hamstrings and glutes", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Hip thrust", "Glute bridge", "Seated leg curl", "Lying leg curl", "Nordic curl", "Hip abduction machine", "Hip adductor machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"]],
   ["calves", ["Standing calf raise", "Seated calf raise", "Leg press calf raise", "Tibialis raise"]],
   ["core", ["Cable crunch", "Pallof press", "Cable woodchop", "Hanging leg raise", "Plank", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"]],
   ["neck", ["Neck flexion/extension (band)"]]
@@ -2585,7 +2585,7 @@ const MOVEMENT = {};
   ["biceps curl", ["Biceps curl", "Hammer curl", "Preacher curl", "Incline dumbbell curl", "Cable curl"]],
   ["triceps extension", ["Triceps pushdown", "Overhead triceps extension", "Skull crusher"]],
   ["triceps press", ["Close-grip bench press", "Bench dip"]],
-  ["squat", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bodyweight squat"]],
+  ["squat", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bodyweight squat", "Pendulum squat", "Sumo squat"]],
   ["lunge", ["Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Reverse lunge", "Split squat"]],
   ["hinge", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Trap bar deadlift", "Sumo deadlift", "Good morning", "Single-leg Romanian deadlift"]],
   ["leg curl", ["Seated leg curl", "Lying leg curl", "Nordic curl"]],
