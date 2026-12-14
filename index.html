@@ -933,12 +933,12 @@ SESSIONS.homeB.items.push(I("Biceps curl", "3 x 10-12"));
 // and glutes are hit at least twice a week with roughly 15 to 25 weekly sets.
 mkSession("gLowA", null, "Glutes A", "Heavy day. Hip thrust first while you are fresh. Stop each set with 1 to 3 reps in reserve.", [
   I("Hip thrust", "4 x 6-8"), I("Bulgarian split squat (per leg)", "3 x 8-10", { alt: "Walking lunge" }), I("Romanian deadlift", "3 x 8-10"),
-  I("Hip abduction machine", "3 x 12-15"), I("Standing calf raise", "2 x 10-12"), I("Cable crunch", "2 x 10-12", { alt: "Pallof press" })]);
+  I("Hip abductor machine", "3 x 12-15"), I("Standing calf raise", "2 x 10-12"), I("Cable crunch", "2 x 10-12", { alt: "Pallof press" })]);
 mkSession("gLowB", null, "Glutes B", "Volume day. Control the lowering and get a deep stretch on the lunges.", [
   I("Squat", "3 x 8-10", { alt: "Leg press" }), I("Hip thrust", "3 x 10-12"), I("Walking lunge", "3 x 10-12 (per leg)"),
   I("Seated leg curl", "3 x 10-12"), I("Cable glute kickback", "3 x 12-15 (per leg)"), I("Seated calf raise", "2 x 12-15")]);
 mkSession("gLowC", null, "Glutes C", "Hinge and pump day. Lighter weights, strong squeeze at the top.", [
-  I("Romanian deadlift", "3 x 8-10"), I("Step-up", "3 x 10-12 (per leg)"), I("Hip abduction machine", "3 x 15-20"),
+  I("Romanian deadlift", "3 x 8-10"), I("Step-up", "3 x 10-12 (per leg)"), I("Hip abductor machine", "3 x 15-20"),
   I("Back extension", "3 x 10-12", { alt: "Glute bridge" }), I("Seated leg curl", "2 x 12-15"), I("Standing calf raise", "2 x 12-15")]);
 mkSession("gUpA", null, "Upper A", "Press and pull. Keep the arms short and sharp.", [
   I("Incline press (30\u00b0)", "3 x 8-10", { chest: true }), I("Lat pulldown", "3 x 8-12", { alt: "Neutral-grip pulldown" }),
@@ -947,7 +947,7 @@ mkSession("gUpA", null, "Upper A", "Press and pull. Keep the arms short and shar
 mkSession("gUpB", null, "Upper B", "Back and shoulders, then a short glute finisher.", [
   I("Low-incline DB press", "3 x 8-12", { chest: true }), I("Neutral-grip pulldown", "3 x 8-12", { alt: "Lat pulldown" }),
   I("One-arm row", "2 x 10-12"), I("Cable lateral raise", "3 x 12-15"), I("Face pull", "2 x 15"),
-  I("Overhead triceps extension", "2 x 10-12"), I("Hammer curl", "2 x 10-12"), I("Hip abduction machine", "2 x 15-20")]);
+  I("Overhead triceps extension", "2 x 10-12"), I("Hammer curl", "2 x 10-12"), I("Hip abductor machine", "2 x 15-20")]);
 PROGRAMS.glute3 = { name: "Glute focus, 3 days", blurb: "Two glute days and one upper day. Hip thrust, squats, hinges and abduction, with enough upper body to stay balanced.", week: { mon: "gLowA", wed: "gUpA", fri: "gLowB" } };
 PROGRAMS.glute4 = { name: "Glute focus, 4 days", blurb: "Two glute days and two upper days. Glutes are trained twice a week with plenty of volume.", week: { mon: "gLowA", tue: "gUpA", thu: "gLowB", fri: "gUpB" } };
 PROGRAMS.glute5 = { name: "Glute focus, 5 days", blurb: "Three glute days and two upper days. Heavy, volume and pump days for the most glute work.", week: { mon: "gLowA", tue: "gUpA", wed: "gLowC", fri: "gUpB", sat: "gLowB" } };
@@ -1122,6 +1122,7 @@ function registerCustom(list) {
 }
 
 const LEGACY_NAMES = {
+  "Hip abduction machine": "Hip abductor machine",
   "Chest dips": "Chest dip", "chest dips": "Chest dip", "Chest Dips": "Chest dip", "chest dip": "Chest dip",
   "Pull ups": "Pull-up", "Pull-ups": "Pull-up", "Pullups": "Pull-up", "Chin ups": "Chin-up", "Chin-ups": "Chin-up", "Chinups": "Chin-up",
   "Leg press (moderate)": "Leg press",
@@ -2264,7 +2265,7 @@ const LIBRARY = [
   "Barbell bench press", "Overhead press", "Barbell row", "Deadlift", "Back squat",
   "Biceps curl", "Triceps pushdown", "Hammer curl", "Overhead triceps extension",
   "Goblet squat", "Dumbbell Romanian deadlift", "Dumbbell bench press", "Push-up", "Dumbbell shoulder press", "Dumbbell row", "Dumbbell lunge", "Glute bridge", "Plank",
-  "Hip abduction machine", "Cable glute kickback",
+  "Hip abductor machine", "Cable glute kickback",
   "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise",
   "Chest dip", "Machine chest press", "Close-grip bench press", "Pull-up", "Chin-up", "Machine row",
   "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug", "Machine shoulder press", "Pike push-up",
@@ -2278,7 +2279,7 @@ let customIdx = -1;
 
 const LIB_GROUPS = [["Chest", 0, 8], ["Back", 8, 14], ["Legs", 14, 22], ["Hamstrings and glutes", 22, 29], ["Shoulders", 29, 33], ["Calves, core and neck", 33, 40], ["Strength lifts", 40, 45], ["Arms", 45, 49], ["Home and dumbbell", 49, 58]];
 const LIB_EXTRA = {
-  "Hamstrings and glutes": ["Hip abduction machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"],
+  "Hamstrings and glutes": ["Hip abductor machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"],
   "Chest": ["Chest dip", "Machine chest press"],
   "Back": ["Pull-up", "Chin-up", "Machine row", "T-bar row", "Straight-arm pulldown", "Inverted row", "Shrug"],
   "Shoulders": ["Machine shoulder press", "Pike push-up"],
@@ -2567,7 +2568,7 @@ const BODY_PART = {};
   ["shoulders", ["Lateral raise", "Cable lateral raise", "Rear delt fly", "Face pull", "Overhead press", "Dumbbell shoulder press", "Machine shoulder press", "Pike push-up"]],
   ["arms", ["Biceps curl", "Triceps pushdown", "Hammer curl", "Overhead triceps extension", "Close-grip bench press", "Preacher curl", "Incline dumbbell curl", "Cable curl", "Skull crusher", "Bench dip"]],
   ["quads", ["Hack squat", "Squat", "Front squat", "Back squat", "Goblet squat", "Leg press", "Bulgarian split squat (per leg)", "Walking lunge", "Dumbbell lunge", "Step-up", "Leg extension", "Spanish squat hold", "Slow step-downs (3 sec lowering)", "Backward sled drag", "Reverse lunge", "Split squat", "Bodyweight squat", "Pendulum squat", "Sumo squat"]],
-  ["hamstrings and glutes", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Hip thrust", "Glute bridge", "Seated leg curl", "Lying leg curl", "Nordic curl", "Hip abduction machine", "Hip adductor machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"]],
+  ["hamstrings and glutes", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Hip thrust", "Glute bridge", "Seated leg curl", "Lying leg curl", "Nordic curl", "Hip abductor machine", "Hip adductor machine", "Cable glute kickback", "Dumbbell hip thrust", "Single-leg glute bridge", "Single-leg Romanian deadlift", "Side-lying leg raise", "Good morning", "Trap bar deadlift", "Sumo deadlift"]],
   ["calves", ["Standing calf raise", "Seated calf raise", "Leg press calf raise", "Tibialis raise"]],
   ["core", ["Cable crunch", "Pallof press", "Cable woodchop", "Hanging leg raise", "Plank", "Ab wheel rollout", "Hanging knee raise", "Dead bug", "Side plank", "Farmer's carry"]],
   ["neck", ["Neck flexion/extension (band)"]]
@@ -2590,7 +2591,7 @@ const MOVEMENT = {};
   ["hinge", ["Romanian deadlift", "Dumbbell Romanian deadlift", "Deadlift", "Trap bar deadlift", "Sumo deadlift", "Good morning", "Single-leg Romanian deadlift"]],
   ["leg curl", ["Seated leg curl", "Lying leg curl", "Nordic curl"]],
   ["hip thrust", ["Hip thrust", "Glute bridge", "Dumbbell hip thrust", "Single-leg glute bridge"]],
-  ["hip abduction", ["Hip abduction machine", "Cable glute kickback", "Side-lying leg raise"]],
+  ["hip abduction", ["Hip abductor machine", "Cable glute kickback", "Side-lying leg raise"]],
   ["calf raise", ["Standing calf raise", "Seated calf raise", "Leg press calf raise"]],
   ["core flexion", ["Cable crunch", "Hanging leg raise", "Hanging knee raise", "Ab wheel rollout"]],
   ["core rotation", ["Pallof press", "Cable woodchop"]],
