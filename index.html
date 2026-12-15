@@ -1817,7 +1817,7 @@ function weeklyCard() {
 // Facts for the weekly review: the whole week plus the last six weeks. No advice, only numbers.
 function weeklyPayload() {
   syncGoal();
-  const prog = PROGRAMS[state.program], ew = effectiveWeek(state.program);
+  const prog = PROGRAMS[state.program], ew = weekNow(state.program);
   const cur = weekKey();
   const m0 = new Date(cur + "T00:00:00");
   const weekKeys = [];
@@ -2487,7 +2487,7 @@ function insightSignals() {
   const out = {};
 
   const stalled = [], progressing = [], ready = [];
-  const ewk = effectiveWeek(state.program);
+  const ewk = weekNow(state.program);
   const todaySlugs = new Set(getItems(getSid(selected)).map((i) => slug(i.n)));
   const seenSlug = new Set(), progItems = [];
   DAY_KEYS.forEach((k) => getItems(ewk[k]).filter((i) => !i.opt).forEach((i) => { const sg = slug(i.n); if (!seenSlug.has(sg)) { seenSlug.add(sg); progItems.push(i); } }));
@@ -2507,7 +2507,7 @@ function insightSignals() {
   out.progressingLifts = progressing.slice(0, 6);
   out.readyToAddWeight = ready.slice(0, 6);
 
-  const ew = effectiveWeek(state.program);
+  const ew = weekNow(state.program);
   const inProg = new Set();
   DAY_KEYS.forEach((d) => getItems(ew[d]).forEach((it) => inProg.add(it.n)));
   out.notTrainedRecently = Object.keys(state.history).map((k) => state.history[k])
@@ -2617,7 +2617,7 @@ function swapOptionsFor(name, inProgram) {
 
 // Plain facts about the whole week. No advice: the coach decides what they mean.
 function coachFacts() {
-  const ew = effectiveWeek(state.program);
+  const ew = weekNow(state.program);
   const tk = todayKey();
   const idx = DAY_KEYS.indexOf(tk);
   const tomKey = DAY_KEYS[(idx + 1) % 7], yesKey = DAY_KEYS[(idx + 6) % 7];
@@ -2685,7 +2685,7 @@ function coachPayload() {
     const rc = p.runContext;
     p.runContext = rc ? { weeklyGoalKm: rc.weeklyGoalKm, weekSoFarKm: rc.weekSoFarKm, lastWeekKm: rc.lastWeekKm, kmLeftToGoalThisWeek: rc.kmLeftToGoalThisWeek, upcomingProgramRunDays: rc.upcomingProgramRunDays } : undefined;
   }
-  const ew = effectiveWeek(state.program);
+  const ew = weekNow(state.program);
   const inProg = new Set();
   DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => inProg.add(i.n)));
   if (p.signals && p.signals.stalledLifts) {
@@ -2838,7 +2838,7 @@ async function getInsight() {
       if (btn) btn.disabled = false;
       return;
     }
-    state.lastInsight = { at: ymd(new Date()), session: SESSIONS[getSid(selected)].title, items: good, basis: coachBasis(payload) };
+    state.lastInsight = { at: ymd(new Date()), session: SESSIONS[getSid(selected)].title, items: good, basis: coachBasis(payload), sig: progSig() };
     save();
     render();
     if (errs.length) { const o2 = document.getElementById("insightOut"); if (o2) o2.textContent = errs.join(" "); }
@@ -2861,7 +2861,7 @@ function runContextFacts() {
   const kmOf = (wk) => state.runs.filter((r) => r.w === wk).reduce((t, r) => t + r.km, 0);
   const wkNow = kmOf(cur), wkPrev = kmOf(prevKey);
   const longest = rr.reduce((m, r) => Math.max(m, r.km), 0);
-  const prog = PROGRAMS[state.program], ew = effectiveWeek(state.program);
+  const prog = PROGRAMS[state.program], ew = weekNow(state.program);
   const runLike = (key) => { const ss = SESSIONS[ew[key]]; return !!ss && (ss.kind === "run" || !!(prog.runWith && prog.runWith[key])); };
   const upcoming = [];
   for (let i = 1; i <= 14 && upcoming.length < 4; i++) {
@@ -2924,17 +2924,25 @@ function runCoachBasis(p) {
   if (c.upcomingProgramRunDays && c.upcomingProgramRunDays.length) L.push("Next run days in your program: " + c.upcomingProgramRunDays.map((d) => d.day).join(", ") + ".");
   return L;
 }
+function progSig() {
+  let h = 0;
+  const t = state.program + "|" + DAY_KEYS.map((d) => { const sd = getSid(d); return sd + ":" + getItems(sd).map((i) => i.n + i.s).join(","); }).join("|");
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return String(h);
+}
 function insightCard() {
   const li = state.lastInsight;
+  const stale = !!(li && li.sig && li.sig !== progSig());
   return `<section class="hcard"><div class="hrow"><h3 class="hn">Coach</h3></div>` +
     `<p class="hd">Reads your whole week: lifts, runs and combat sports. Tells you what to improve and how, and what to watch out for tomorrow. It gets better after a few sessions.</p>` +
     `<div class="ctl2"><label for="goalsIn">Anything else the coach should know? (optional)</label>` +
     `<input id="goalsIn" type="text" maxlength="200" value="${esc(state.goals || "")}" placeholder="For example: focus on upper chest, no direct arm work, sore left knee" autocomplete="off"></div>` +
     `<button type="button" class="btn gbtn" data-insight="1">Get coach advice</button>` +
     `<p class="iout" id="insightOut"></p>` +
-    insightItems(li).map((it) => `<p class="iout">${esc(it.text)}</p>`).join("") +
-    (li ? `<p class="hd">${esc(li.session)}, ${fmtDate(li.at)}</p>` : "") +
-    (li && li.basis && li.basis.length ? `<details class="mt8"><summary>What the coach used</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") +
+    (stale ? `<p class="hd">Your program changed since this advice was written. Tap Get coach advice for a new read of the current program.</p>` : "") +
+    (stale ? "" : insightItems(li).map((it) => `<p class="iout">${esc(it.text)}</p>`).join("")) +
+    (li && !stale ? `<p class="hd">${esc(li.session)}, ${fmtDate(li.at)}</p>` : "") +
+    (li && !stale && li.basis && li.basis.length ? `<details class="mt8"><summary>What the coach used</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") +
     `</section>`;
 }
 
