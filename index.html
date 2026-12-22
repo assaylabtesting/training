@@ -6,6 +6,16 @@
 <title>Cadence Pro: Workout Planner</title>
 <meta name="theme-color" content="#F4F4F3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0B0C0D" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Gym programs, runs and an AI coach in one simple app.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cadence Pro">
+<meta property="og:title" content="Cadence Pro">
+<meta property="og:description" content="Gym programs, runs and an AI coach in one simple app.">
+<meta property="og:url" content="https://training-sigma-ebon.vercel.app/">
+<meta property="og:image" content="https://training-sigma-ebon.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -674,6 +684,46 @@ h3{font-size:17px;margin:20px 0 4px}
 .ready svg{flex:none;width:15px;height:15px;color:var(--muted)}
 .sci{margin:4px 4px 0}
 .sci a{color:var(--ink);text-underline-offset:2px;white-space:nowrap}
+/* Day editor: every row starts and ends on the same 16px line */
+.panel .erow{padding:9px 4px 9px 16px}
+.panel .erow .rm{font-size:20px}
+.panel .add,.panel .ctl{padding:14px 16px}
+.panel .fold summary{padding:0 16px}
+.panel .rz{padding:0 16px}
+.panel .rz .reset{width:100%;min-height:50px;font-size:13px}
+.panel .tip{padding:14px 16px;font-size:13px}
+#keepMsg:empty{display:none}
+/* iPhones draw their own shorter menus, so draw ours the same on every phone */
+.add select,.ctl select,.ctl2 select,.rf select,.cdrow select{-webkit-appearance:none;appearance:none;height:44px;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px;text-overflow:ellipsis}
+/* Welcome pages: install and sign in */
+.inst{display:flex;flex-direction:column;align-items:center;min-height:calc(100dvh - 130px);padding-top:clamp(12px,6vh,56px);text-align:center}
+.inst .ilogo .logo{width:64px;height:64px;border-radius:18px}
+.inst .ilogo .logo svg{width:44px;height:44px}
+.inst h1{margin:16px 0 0;font-family:var(--display);font-weight:600;font-size:32px;line-height:1.1}
+.isub{max-width:290px;margin:6px 0 24px;font-size:14.5px;line-height:1.4;color:var(--muted)}
+.inst .hcard{width:100%;padding:20px 16px;text-align:left}
+.inst h2{margin:0 0 6px;font-family:var(--display);font-weight:600;font-size:21px;line-height:1.15}
+.inst ol{list-style:none;margin:0;padding:0}
+.inst li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.inst li:first-child{border-top:0}
+.iic{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:13px;background:var(--bg);flex:none}
+.iic svg{width:21px;height:21px}
+.iic svg[data-dots]{stroke-width:3.2;width:24px;height:24px}
+.iic .logo{width:44px;height:44px;border-radius:13px}
+.iic .logo svg{width:30px;height:30px}
+.inst li b{display:block;font-size:15px;font-weight:600;line-height:1.3}
+.inst li small{display:block;margin-top:1px;font-size:13px;color:var(--muted)}
+.inst a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.inst .btn2.gbtn{margin-top:10px}
+.inst ol+.gbtn{margin-top:10px}
+.inst .link{min-height:44px;color:var(--muted);font-size:13.5px}
+.inst .link.strong{margin-top:10px;color:var(--ink);font-weight:600;font-size:14.5px}
+.inst .fgt{display:block;margin:4px auto 0}
+.inst .hd:empty{display:none}
+.iarr{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));margin-left:-14px;color:var(--ink);pointer-events:none}
+.iarr.r{left:auto;right:26px}
+.iarr svg{width:28px;height:28px}
+@media (prefers-reduced-motion:no-preference){.iarr{animation:iarr 1.4s ease-in-out infinite}@keyframes iarr{50%{transform:translateY(7px)}}}
 </style>
 </head>
 <body>
@@ -1943,12 +1993,13 @@ try {
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  if (tab === "body") render();
+  if (onInstall) showInstall(); else if (tab === "body" && (user || !sb || document.querySelector(".tabs"))) render();
 });
+window.addEventListener("appinstalled", () => { deferredPrompt = null; if (onInstall) showInstall("done"); });
 function doInstall() {
   if (!deferredPrompt) return;
   deferredPrompt.prompt();
-  Promise.resolve(deferredPrompt.userChoice).finally(() => { deferredPrompt = null; render(); });
+  Promise.resolve(deferredPrompt.userChoice).then((c) => { deferredPrompt = null; if (onInstall) showInstall(c && c.outcome === "accepted" ? "done" : ""); else render(); }, () => {});
 }
 
 function planRange(s) {
@@ -2170,8 +2221,7 @@ function exportData(kind) {
 }
 
 function settingsCard() {
-  let standalone = false;
-  try { standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || !!window.navigator.standalone; } catch (e) {}
+  const standalone = isInstalled();
   const u = unitW();
   const row = (label, attr) => `<button type="button" class="srow" ${attr}><span>${label}</span>${ico("next")}</button>`;
   let html = `<h3>Settings</h3><section class="hcard rows">` +
@@ -2495,8 +2545,8 @@ function editBody(sid, items) {
   const ov = overlayId(selected);
   return rows + add + scopeHtml +
     `<details class="fold"${sessCatSel.cat !== sessCat(bsid) ? " open" : ""}><summary>Swap the whole session</summary><div class="ctl">${catHtml}<label for="sessSel">Session</label><select id="sessSel">${groups}</select></div></details>` +
-    (ov ? `<button type="button" class="reset" data-reset="overlay">Undo this week's changes</button>` : "") +
-    (cust ? customControls() : `<div class="ctl"><button type="button" class="btn2" data-keepprog="1">Save as my own program</button><p class="hint" id="keepMsg"></p></div><div class="ctl">${resetProgramHtml()}</div>`) +
+    (ov ? `<div class="ctl rz"><button type="button" class="reset" data-reset="overlay">Undo this week's changes</button></div>` : "") +
+    (cust ? customControls() : `<div class="ctl"><button type="button" class="btn2" data-keepprog="1">Save as my own program</button><p class="hint" id="keepMsg"></p></div><div class="ctl${pendingReset ? "" : " rz"}">${resetProgramHtml()}</div>`) +
     `<p class="tip">Changes last this week only. Your history is kept.</p>` + note;
 }
 
@@ -3807,7 +3857,7 @@ function customControls() {
   const cp = state.customPrograms.find((x) => "c:" + x.id === state.program);
   if (!cp) return "";
   return `<div class="ctl"><label for="cpName">Program name</label><input id="cpName" type="text" maxlength="40" value="${esc(cp.name)}" autocomplete="off"></div>` +
-    `<div class="ctl">` + (delProgAsk
+    `<div class="ctl${delProgAsk ? "" : " rz"}">` + (delProgAsk
       ? `<p class="warn">Delete "${esc(cp.name)}"? Your workout history is kept.</p><div class="inl2"><button type="button" class="btn danger" data-delprog="go">Delete program</button><button type="button" class="btn2" data-delprog="cancel">Cancel</button></div>`
       : `<button type="button" class="reset" data-delprog="ask">Delete this program</button>`) + `</div>`;
 }
@@ -4290,7 +4340,7 @@ function figure(n, full) {
 const UI = {
   back: "M15 5l-7 7 7 7", down: "M5 9l7 7 7-7", next: "M9 5l7 7-7 7", edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5M12 7.6v.2",
   share: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8", swap: "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
-  plus: "M12 5v14M5 12h14", minus: "M5 12h14", spark: "M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z", play: "M8 5.5v13l10-6.5z", x: "M6 6l12 12M18 6L6 18"
+  plus: "M12 5v14M5 12h14", addbox: "M7 3.5h10A3.5 3.5 0 0 1 20.5 7v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5zM12 8v8M8 12h8", dots: "M5.5 12h.01M12 12h.01M18.5 12h.01", dotsv: "M12 5.5h.01M12 12h.01M12 18.5h.01", arrow: "M12 4v15M6 13l6 6 6-6", compass: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z", minus: "M5 12h14", spark: "M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z", play: "M8 5.5v13l10-6.5z", x: "M6 6l12 12M18 6L6 18"
 };
 function ico(n) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${UI[n]}"/></svg>`; }
 function iconBtn(n, label, attr) { return `<button type="button" class="ib" ${attr} aria-label="${esc(label)}">${ico(n)}</button>`; }
@@ -4738,6 +4788,7 @@ $app.addEventListener("click", (e) => {
     else if (a === "google") doGoogle();
     else if (a === "forgot") doForgot();
     else if (a === "setpass") doSetPass();
+    else if (a === "toin" || a === "toup") showAuth("", a === "toin" ? "in" : "up");
     else if (a === "in") showAuth();
     else if (a === "out") doSignOut();
     return;
@@ -5142,6 +5193,7 @@ async function pushNow() {
 
 async function onSignedIn(session, mode) {
   user = session.user;
+  rememberBrowser("account");
   const owner = knownOwner();
   const sameOwner = !owner || owner === user.id;
   if (!owner) setOwner(user.id);
@@ -5173,20 +5225,75 @@ async function onSignedIn(session, mode) {
   loadInbox();
 }
 
-function showAuth(msg) {
-  $app.innerHTML = `<div class="topbar"><h1>${LOGO}Cadence Pro</h1></div>` +
-    `<p class="tag2">Gym Programs &amp; Run Tracking</p>` +
-    `<p class="blurb">Sign in to save your progress and use it on any device.</p>` +
+/* ---- First visit from a link: put the app on the Home Screen first, sign in there.
+   The iPhone Home Screen app does not share its login with Safari, so signing in first means doing it twice. ---- */
+const BROWSER_KEY = "cadence:browser"; // chose to stay in the browser, or has signed in here before
+let onInstall = false, authMode = "";
+function isInstalled() {
+  try { return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || !!window.navigator.standalone; } catch (e) { return false; }
+}
+function deviceKind() {
+  const ua = navigator.userAgent || "", ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const chat = /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly|Bytedance|Snapchat|Viber|WhatsApp|MicroMessenger/i.test(ua) || (ios && !/Safari\//.test(ua)) || (android && /; wv\)/.test(ua));
+  const v = ua.match(/Version\/(\d+)/);
+  return { ios, android, chat, ipad: ios && !/iPhone|iPod/.test(ua), safari: ios && !!v && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua), ver: v ? Number(v[1]) : 0 };
+}
+function knowsBrowser() { try { return localStorage.getItem(BROWSER_KEY) || ""; } catch (e) { return ""; } }
+function rememberBrowser(v) { try { localStorage.setItem(BROWSER_KEY, v); } catch (e) {} }
+function wantsInstallPage() {
+  const d = deviceKind();
+  // links from emails (confirm, new password) and failed logins must reach the login page
+  return (d.ios || d.android) && !isInstalled() && !knowsBrowser() && !/error|type=|access_token|code=/.test(location.hash + location.search);
+}
+function showInstall(state) {
+  onInstall = true;
+  const d = deviceKind(), step = (icon, a, b) => `<li><span class="iic">${icon}</span><span><b>${a}</b>${b ? `<small>${b}</small>` : ""}</span></li>`;
+  let steps = "", main = "", title = "Add it to your Home Screen", arrow = "";
+  if (state === "done") {
+    title = "Cadence Pro is on your phone";
+    steps = step(LOGO, "Open it from your Home Screen", "Then make your account there");
+  } else if (d.chat) {
+    title = d.ios ? "Open this in Safari first" : "Open this in Chrome first";
+    steps = step(ico(d.ios ? "dots" : "dotsv").replace("<svg", "<svg data-dots"), "Tap the menu in the corner", "It is usually three dots") + step(ico("compass"), d.ios ? "Tap Open in Safari" : "Tap Open in Chrome", "It may say Open in browser");
+    main = d.android ? `<a class="btn gbtn" href="intent://${location.host}/#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome</a><button type="button" class="btn2 gbtn" data-inst="copy">Copy link</button>` : `<button type="button" class="btn gbtn" data-inst="copy">Copy link</button>`;
+  } else if (d.ios) {
+    const nw = d.safari && d.ver >= 26;
+    steps = step(ico("share"), "Tap Share", nw ? "Tap the three dots first if you don't see it" : d.safari && !d.ipad ? "At the bottom of the screen" : "Near the address bar") +
+      step(ico("addbox"), "Tap Add to Home Screen", "Scroll down a little to find it") + step(LOGO, "Tap Add", "Then open Cadence Pro from your Home Screen");
+    if (d.safari && !d.ipad) arrow = `<span class="iarr${nw ? " r" : ""}" aria-hidden="true">${ico("arrow")}</span>`;
+  } else if (deferredPrompt) {
+    title = "Get the app";
+    main = `<button type="button" class="btn gbtn" data-install="1">Install</button>`;
+  } else {
+    steps = step(ico("dotsv").replace("<svg", "<svg data-dots"), "Tap the browser menu", "Three dots, top right") + step(ico("addbox"), "Tap Install app", "It may say Add to Home screen") + step(LOGO, "Open it from your Home Screen", "");
+  }
+  $app.innerHTML = `<div class="inst"><span class="ilogo">${LOGO}</span><h1>Cadence Pro</h1><p class="isub">Gym programs, runs and an AI coach in one simple app.</p>` +
+    `<section class="hcard"><h2>${title}</h2>${steps ? `<ol>${steps}</ol>` : ""}${main}<p class="hd" id="instMsg" role="status"></p></section>` +
+    (state === "done" ? "" : `<button type="button" class="link" data-inst="browser">Continue in the browser</button>`) + arrow + `</div>`;
+}
+$app.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-inst]");
+  if (!b) return;
+  if (b.dataset.inst === "browser") { rememberBrowser("visit"); onInstall = false; showAuth(); window.scrollTo(0, 0); return; }
+  const m = document.getElementById("instMsg"), link = location.origin + "/";
+  try { await navigator.clipboard.writeText(link); m.textContent = "Copied. Paste it in " + (deviceKind().ios ? "Safari" : "Chrome") + "."; }
+  catch (err) { m.textContent = link; }
+});
+function showAuth(msg, mode) {
+  onInstall = false;
+  authMode = mode || authMode || (knowsBrowser() === "account" ? "in" : "up");
+  const up = authMode === "up", old = document.getElementById("aEmail"), em = old ? old.value : "";
+  $app.innerHTML = `<div class="inst"><span class="ilogo">${LOGO}</span><h1>Cadence Pro</h1><p class="isub">${up ? "Make an account to save your progress on any device." : "Welcome back. Sign in to get your progress."}</p>` +
     `<section class="hcard">` +
     `<button type="button" class="btn gbtn" data-auth="google">Continue with Google</button>` +
     `<p class="hd or">or use your email</p>` +
-    `<div class="ctl2"><label for="aEmail">Email</label><input id="aEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none"></div>` +
-    `<div class="ctl2"><label for="aPass">Password (6 or more characters)</label><input id="aPass" type="password" autocomplete="current-password"></div>` +
-    `<div class="inl2"><button type="button" class="btn" data-auth="signin">Sign in</button>` +
-    `<button type="button" class="btn2" data-auth="signup">Create account</button></div>` +
-    `<button type="button" class="link" data-auth="forgot">Forgot password?</button>` +
-    `<p class="hd" id="aMsg">${esc(msg || "")}</p></section>` +
-    `<button type="button" class="reset" data-auth="guest">Continue without an account (this device only)</button>`;
+    `<div class="ctl2"><label for="aEmail">Email</label><input id="aEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" value="${esc(em)}"></div>` +
+    `<div class="ctl2"><label for="aPass">Password${up ? " (6 or more characters)" : ""}</label><input id="aPass" type="password" autocomplete="${up ? "new" : "current"}-password"></div>` +
+    `<button type="button" class="btn2 gbtn" data-auth="${up ? "signup" : "signin"}">${up ? "Create account" : "Sign in"}</button>` +
+    (up ? "" : `<button type="button" class="link fgt" data-auth="forgot">Forgot password?</button>`) +
+    `<p class="hd" id="aMsg" role="status">${esc(msg || "")}</p></section>` +
+    `<button type="button" class="link strong" data-auth="${up ? "toin" : "toup"}">${up ? "I already have an account" : "Create a new account"}</button>` +
+    `<button type="button" class="link" data-auth="guest">Use it without an account, on this device only</button></div>`;
 }
 
 async function doAuth(kind) {
@@ -5202,7 +5309,7 @@ async function doAuth(kind) {
       : await sb.auth.signInWithPassword({ email, password: pass });
     if (res.error) { msg.textContent = res.error.message; return; }
     if (res.data && res.data.session) { await onSignedIn(res.data.session, "merge"); return; }
-    msg.textContent = "Account created. Check your email to confirm it, then sign in.";
+    showAuth("Account created. Open the email we sent you to confirm it, then come back here and sign in.", "in");
   } catch (e) {
     msg.textContent = "Could not reach the server. Check your connection and try again.";
   }
@@ -5245,7 +5352,7 @@ async function doSetPass() {
     recoveryMode = false;
     const s = await sb.auth.getSession();
     if (s.data && s.data.session) { await onSignedIn(s.data.session, "auto"); return; }
-    showAuth("Password updated. Sign in with your new password.");
+    showAuth("Password updated. Sign in with your new password.", "in");
   } catch (e) {
     msg.textContent = "Could not reach the server. Try again.";
   }
@@ -5282,7 +5389,7 @@ async function doSignOut() {
 
 $app.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "aiReq") { e.preventDefault(); aiSuggest(); return; }
-  if (e.key === "Enter" && e.target.id === "aPass") doAuth("signin");
+  if (e.key === "Enter" && e.target.id === "aPass") doAuth(authMode === "up" ? "signup" : "signin");
   if (e.key === "Enter" && e.target.id === "nPass") doSetPass();
 });
 
@@ -5320,7 +5427,7 @@ async function boot() {
   try { localStorage.removeItem(MERGE_KEY); } catch (e) {}
   let guest = false;
   try { guest = localStorage.getItem(GUEST_KEY) === "1"; } catch (e) {}
-  if (guest) render(); else showAuth();
+  if (guest) render(); else if (wantsInstallPage()) showInstall(); else showAuth(/error_description=/.test(location.hash) ? decodeURIComponent((location.hash.match(/error_description=([^&]*)/) || [])[1] || "").replace(/\+/g, " ") : "");
 }
 
 setInterval(() => { if (user && document.visibilityState === "visible") loadInbox(); }, 90000);
