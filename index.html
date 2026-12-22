@@ -2016,7 +2016,15 @@ function planSecs(p) {
 }
 // "3 x 10" makes no sense for a plank, so a plan without a unit becomes seconds.
 function timedPlan(n, p) {
+  // people type it many ways: "1 minute x 3", "60 sec x 3", "3 sets 1 min", "1:30 x 3", "1 min"
+  const t = String(p || "").trim(), unit = (u) => (/^m/i.test(u) ? " min" : " sec"), T = "(\\d+(?:\\s*-\\s*\\d+)?)\\s*(seconds?|secs?|s|minutes?|mins?|m)", clean = (v) => v.replace(/\s/g, "");
+  let q;
+  if ((q = t.match(new RegExp("^" + T + "\\s*(?:x|\u00d7|\\*)\\s*(\\d+)(?:\\s*sets?)?$", "i")))) return q[3] + " x " + clean(q[1]) + unit(q[2]);
+  if ((q = t.match(new RegExp("^(\\d+)\\s*(?:sets?|x|\u00d7|\\*)\\s*(?:x|of)?\\s*" + T + "$", "i"))) && (TIMED.test(n) || !/^m$/i.test(q[3]))) return q[1] + " x " + clean(q[2]) + unit(q[3]);
   if (!TIMED.test(n)) return p;
+  if ((q = t.match(new RegExp("^" + T + "$", "i")))) return "3 x " + clean(q[1]) + unit(q[2]);
+  if ((q = t.match(/^(\d+):(\d\d)\s*(?:x|\*)\s*(\d+)$/i))) return q[3] + " x " + (Number(q[1]) * 60 + Number(q[2])) + " sec";
+  if ((q = t.match(/^(\d+)\s*(?:x|\*)\s*(\d+):(\d\d)$/i))) return q[1] + " x " + (Number(q[2]) * 60 + Number(q[3])) + " sec";
   const m = String(p || "").trim().match(/^(\d+(?:\s*-\s*\d+)?)\s*x\s*(\d+)(\s*-\s*\d+)?$/i);
   if (!m) return p && /\d/.test(p) ? p : "3 x 30-45 sec";
   return m[1] + " x " + (Number(m[2]) < 15 ? "30-45" : m[2] + (m[3] || "").replace(/\s/g, "")) + " sec";
