@@ -2773,26 +2773,31 @@ function nextTarget(it, es, asOf) {
   const top = last.kg, sets = last.sets.filter((s) => s.reps);
   const full = sets.length >= pr.sets, plan = pr.sets + " x " + pr.lo + (pr.hi > pr.lo ? "-" + pr.hi : "");
   if (!(top > 0)) return { up: false, text: full && sets.every((s) => s.reps >= pr.hi) ? "bodyweight, add a little weight or a rep per set" : "bodyweight, one more rep than " + sets.map((s) => s.reps).join(", ") };
-  const off = daysAgo(last.d) - (asOf ? daysAgo(asOf) : 0);
-  if (off >= 21) return { up: false, kg: loadDown(top * 0.9), text: wt(loadDown(top * 0.9)) + ", " + plan + ", lighter after " + off + " days off" };
+  // Strength holds for about four weeks without a lift, so: up to three weeks changes nothing,
+  // after that repeat the last weight once, and only go lighter after five weeks or more.
+  const off = daysAgo(last.d) - (asOf ? daysAgo(asOf) : 0), wks = Math.floor(off / 7);
+  if (off >= 35) return { up: false, kg: loadDown(top * 0.9), why: "after " + wks + " weeks off", text: wt(loadDown(top * 0.9)) + ", " + plan + ", lighter after " + wks + " weeks off" };
+  if (off >= 21 && full && sets.every((s) => s.reps >= pr.hi)) return { up: false, kg: top, reps: pr.hi, text: wt(top) + ", " + plan + ", same weight as last time because it was " + off + " days ago" };
   if (full && sets.every((s) => s.reps >= pr.hi && (s.kg || top) >= top - 0.01)) {
     const step = unitW() === "lb" ? (toU(top) >= 90 ? 5 : 2.5) / LB : top >= 40 ? 2.5 : 1;
     const kg = Math.max(roundLoad(top + step), roundLoad(top) + (unitW() === "lb" ? 2.5 / LB : 0.5));
     return { up: true, kg, text: wt(kg) + ", " + plan };
   }
-  const low = (x) => repsBest(x, x.kg) < pr.lo - (pr.lo >= 12 ? 2 : 1);
-  const before = es[es.length - 2];
-  if (low(last) && before && hasReps(before) && low(before) && repsBest(last, top) <= repsBest(before, top)) return { up: false, kg: loadDown(top * 0.93), text: wt(loadDown(top * 0.93)) + ", " + plan + ", lighter to reach " + pr.lo + " reps" };
+  // far below the reps this day asks for: the weight is simply too heavy for it
+  if (repsBest(last, top) < pr.lo * 0.6) return { up: false, kg: loadDown(top * 0.93), why: "to reach " + pr.lo + " reps", text: wt(loadDown(top * 0.93)) + ", " + plan + ", lighter to reach " + pr.lo + " reps" };
   return { up: false, kg: top, text: wt(top) + ", one more rep than " + sets.map((s) => s.reps).join(", ") + (full ? "" : ", and all " + pr.sets + " sets") };
 }
 function nudgeFor(it, slg) {
   const d = entryDate(), es = liftSessions(state.history[slg]).filter((x) => x.d < d), last = es[es.length - 1];
   const t = nextTarget(it, es, d), pr = planRange(it.s);
   if (!t || !pr) return "";
-  const kg = t.kg || 0, same = Math.abs(kg - (last.kg || 0)) < 0.01;
-  const reps = same ? Math.min(pr.hi, Math.max(pr.lo, Math.min.apply(null, last.sets.filter((s) => s.reps && (s.kg || 0) >= (last.kg || 0) - 0.01).map((s) => s.reps)) + 1)) : pr.lo;
+  const kg = t.kg || 0, top = last.kg || 0, same = Math.abs(kg - top) < 0.01, bw = bodyLoad(it.n);
+  const did = last.sets.filter((s) => s.reps && (s.kg || 0) >= top - 0.01).map((s) => s.reps), least = Math.min.apply(null, did);
+  // more weight costs a rep or two: work out how many are left, inside the planned range
+  const left = Math.round((((top + bw) * (1 + least / 30)) / (kg + bw) - 1) * 30);
+  const reps = t.reps || (same ? Math.min(Math.max(pr.hi, least), least + 1) : t.up ? Math.max(pr.lo, Math.min(pr.hi, left)) : pr.lo);
   if (!kg && last.sets.every((s) => !s.reps || s.reps >= pr.hi)) return `<p class="nudge">Try adding a little weight</p>`;
-  return `<p class="nudge">Try ${kg ? fmtGym(kg) + " " + gymUnit() + " x " + reps : reps + " reps"}</p>`;
+  return `<p class="nudge">Try ${kg ? fmtGym(kg) + " " + gymUnit() + " x " + reps : reps + " reps"}${t.why ? ", " + t.why : ""}</p>`;
 }
 function sessionLine(x) {
   const m = x.d.slice(5);
@@ -2801,10 +2806,12 @@ function sessionLine(x) {
   const w = (q) => (q.kg > 0 ? fmtU(q.kg) : "bodyweight ");
   return m + ": " + (one ? w(s[0]) + "x" + s.map((q) => q.reps).join(",") : s.map((q) => w(q) + "x" + q.reps).join(", "));
 }
+// Body weight is part of the load in pull-ups and dips.
+function bodyLoad(name) { return /pull-up|chin-up|dip/i.test(name) && !/assisted|bench dip/i.test(name) && state.body.length ? state.body[state.body.length - 1].kg : 0; }
 function liftDetail(name, es) {
   const rs = es.filter(hasReps), o = {};
   if (rs.length < 2) return o;
-  const z = rs[rs.length - 1], bw = /pull-up|chin-up|dip/i.test(name) && !/assisted|bench dip/i.test(name) && state.body.length ? state.body[state.body.length - 1].kg : 0;
+  const z = rs[rs.length - 1], bw = bodyLoad(name);
   // estimated strength: weight and reps in one number, with body weight on top for pull-ups and dips
   const est = (x) => x.sets.filter((s) => s.reps && s.reps <= 15 && (s.kg || 0) + bw > 0).reduce((m, s) => Math.max(m, ((s.kg || 0) + bw) * (1 + s.reps / 30)), 0);
   const a = est(rs[0]), b = est(z);
@@ -2821,7 +2828,7 @@ function liftDetail(name, es) {
 // One fix for a stuck lift, worked out here so the coach and the weekly review always say the same thing.
 function stuckFix(o, last, swap) {
   const w = last.kg > 0 ? wt(last.kg) : "body weight", n = o.sessionsInARowAtThisWeight || 1;
-  if (o.trend === "dropping") return "go about 10 percent lighter" + (last.kg > 0 ? ", " + wt(loadDown(last.kg * 0.9)) : "") + ", for one week, then build back up";
+  if (o.trend === "dropping") return "stay at " + w + ", do one set fewer for a week and stop 2 reps from failure, then build back up";
   if (n >= 8 && swap) return "switch to " + swap + " for 3 weeks";
   if (o.lastSets === "reps fell a lot from first to last set") return "stay at " + w + " and rest 2 to 3 minutes between sets";
   return "stay at " + w + " and take the last set to 1 or 2 reps from failure" + (swap ? ". Only if that does not add a rep in 2 more sessions, switch to " + swap : "");
@@ -3059,6 +3066,7 @@ const SCIENCE = [
   ["One long jump is the risk", "In 5,205 runners, injuries rose when a single run went more than 10 percent past the longest run of the last 30 days.", "https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110", "BJSM 2025"],
   ["About 10 sets per muscle a week", "The 2026 American College of Sports Medicine guidance for muscle growth, with every big muscle trained twice a week.", "https://acsm.org/resistance-training-guidelines-update-2026/", "ACSM 2026"],
   ["Finish sets close to your limit", "Muscle grows more when sets end near failure. Strength depends on it much less.", "https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/", "Robinson 2024"],
+  ["A few weeks off is fine", "Strength usually holds for up to about 4 weeks without training, so the app keeps your weight and only goes lighter after 5 weeks.", "https://pubmed.ncbi.nlm.nih.gov/11474330/", "Mujika 2001"],
   ["Running does not cancel lifting", "Doing both did not hold back muscle or maximum strength across 43 studies.", "https://pubmed.ncbi.nlm.nih.gov/34757594/", "Schumann 2022"]
 ];
 function scienceFold() {
