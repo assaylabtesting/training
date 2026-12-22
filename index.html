@@ -654,6 +654,22 @@ h3{font-size:17px;margin:20px 0 4px}
 .aic small{display:block;font-size:12.5px;color:var(--muted)}
 .aic em{font-family:var(--display);font-style:normal;font-weight:600;font-size:17px;white-space:nowrap}
 .aic label:has(input:not(:checked)) span,.aic label:has(input:not(:checked)) em{opacity:.45}
+/* History list, short run form */
+.lh{margin:22px 0 4px;font-family:var(--display);font-weight:600;font-size:18px}
+.lr{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:6px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left}
+.ll .lr:first-child{border-top:0}
+.ln2{flex:1;min-width:0;font-size:14.5px;font-weight:500;line-height:1.25}
+.ln2 small{display:block;margin-top:2px;font-size:12.5px;font-weight:400;color:var(--muted)}
+.ld{flex:none;font-size:13px;color:var(--muted);white-space:nowrap}
+.ld.up{color:var(--ink);font-weight:600}
+.lo{margin-top:6px;border-top:1px solid var(--line)}
+.hrow .sides{margin:0;padding:2px;background:var(--bg)}
+.hrow .sides button{min-height:34px;padding:0 12px}
+.hd.gt{margin:14px 0 0}
+.rmain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:10px}
+.rmain input{font-size:18px;text-align:center}
+.rf .more[open]{display:grid;gap:10px}
+.again{margin-top:8px}
 </style>
 </head>
 <body>
@@ -1614,7 +1630,7 @@ function recalcRun() {
     if (r.km && r.time && r.pace && Math.abs(r.time / r.km - r.pace) > 3) {
       hint.textContent = "Distance and time work out to " + fmtDur(r.time / r.km) + " per km. The run is saved using distance and time.";
     } else {
-      hint.textContent = "Fill in any two of distance, time and pace.";
+      hint.textContent = r.km && r.time ? fmtDur(r.time / r.km) + " per km" : RUN_HINT;
     }
   }
 }
@@ -1623,7 +1639,7 @@ function saveRun() {
   recalcRun();
   const r = readRun();
   const hint = document.getElementById("runHint");
-  if (!(r.km && r.time)) { if (hint) hint.textContent = "Enter at least two of distance, time and pace."; return; }
+  if (!(r.km && r.time)) { if (hint) hint.textContent = "Enter the distance and the time."; return; }
   if (r.km > 300 || r.time > 86400) { if (hint) hint.textContent = "Those numbers look too large. Check the distance and time."; return; }
   const ds = document.getElementById("rDate").value || ymd(new Date());
   state.runs.push({ id: Date.now(), w: wkOf(ds), d: ds, km: r.km, sec: Math.round(r.time), hr: r.hr || 0, cad: r.cad || 0, stride: r.stride || 0, type: (document.getElementById("rType") || {}).value || "" });
@@ -1668,6 +1684,15 @@ function combatDoneCard(x) {
     `<div class="dmeta"><span>${esc(sportName(x.sport))}, logged ${fmtDate(x.d)}</span><button type="button" data-delcombat="${x.id}">Delete</button></div></div>`;
 }
 
+const RUN_HINT = "Pace fills in by itself.";
+// The kind of run the plan asks for on the open day, so it is already set when the run is logged.
+function plannedRunType(label) {
+  const t = (label || SESSIONS[getSid(selected)].title).toLowerCase();
+  return /interval|tempo|fartlek|hill|threshold|speed/.test(t) ? "tempo" : /long/.test(t) ? "long" : /easy|recovery/.test(t) ? "easy" : "";
+}
+function runSummary(type, d) { return (type ? RUN_TYPES[type] : "Type not set") + ", " + (d === ymd(new Date()) ? "today" : fmtDate(d)) + ". Heart rate and more"; }
+// Once the day has an entry, the form folds away.
+function logForm(logged, title, form) { return logged ? `<details class="fold again"><summary>${title}</summary>${form}</details>` : form; }
 function runLog(label) {
   runAuto.km = runAuto.time = runAuto.pace = runAuto.stride = false;
   const wk = weekKey();
@@ -1677,32 +1702,52 @@ function runLog(label) {
   const otherRuns = mine.filter((r) => r.d !== dsel);
   return `<div class="runlog">` +
     (todayRuns.length ? `<div class="wkrow mt12"><b>Logged for ${FULL[selected]}</b></div>${todayRuns.map(runDoneCard).join("")}` : "") +
-    `${todayRuns.length ? "<h4>Log another run</h4>" : label ? `<h4>${esc(label.charAt(0).toUpperCase() + label.slice(1))}</h4>` : ""}<div class="rf"><div class="r3">` +
-    `<label>Date${dateField("rDate", entryDate())}</label>` +
-    `<label>Type<select id="rType"><option value="">Not sure</option><option value="easy">Easy run</option><option value="long">Long run</option><option value="tempo">Tempo or hard</option><option value="race">Race</option></select></label></div>` +
-    `<label>Distance (km)<input id="rKm" class="bigin" data-rf="km" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></label>` +
+    logForm(todayRuns.length, "Log another run", (todayRuns.length || !label ? "" : `<h4>${esc(label.charAt(0).toUpperCase() + label.slice(1))}</h4>`) +
+    `<div class="rf"><div class="rmain"><label>Distance (km)<input id="rKm" data-rf="km" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></label>` +
     `<div class="fg"><span>Time</span><div class="r2">` +
     `<input id="rH" data-rf="time" type="text" inputmode="numeric" placeholder="h" aria-label="Hours" autocomplete="off">` +
     `<input id="rM" data-rf="time" type="text" inputmode="numeric" placeholder="min" aria-label="Minutes" autocomplete="off">` +
-    `<input id="rS" data-rf="time" type="text" inputmode="numeric" placeholder="sec" aria-label="Seconds" autocomplete="off"></div></div>` +
+    `<input id="rS" data-rf="time" type="text" inputmode="numeric" placeholder="sec" aria-label="Seconds" autocomplete="off"></div></div></div>` +
+    `<p class="hint" id="runHint">${RUN_HINT}</p>` +
+    `<button type="button" class="btn" data-runsave="1">Save run</button>` +
+    `<details class="more"><summary><span id="runSum">${runSummary(plannedRunType(label), entryDate())}</span></summary><div class="r3">` +
+    `<label>Date${dateField("rDate", entryDate())}</label>` +
+    `<label>Type<select id="rType">${[["", "Not sure"]].concat(Object.keys(RUN_TYPES).map((k) => [k, RUN_TYPES[k]])).map((o) => `<option value="${o[0]}"${o[0] === plannedRunType(label) ? " selected" : ""}>${o[1]}</option>`).join("")}</select></label></div>` +
     `<div class="fg"><span>Pace per km</span><div class="r3">` +
     `<input id="rPm" data-rf="pace" type="text" inputmode="numeric" placeholder="min" aria-label="Pace minutes" autocomplete="off">` +
     `<input id="rPs" data-rf="pace" type="text" inputmode="numeric" placeholder="sec" aria-label="Pace seconds" autocomplete="off"></div></div>` +
-    `<details class="more"><summary>Heart rate, cadence, stride</summary><div class="r2">` +
-    `<label>Heart rate<input id="rHr" data-rf="hr" type="text" inputmode="numeric" placeholder="bpm" autocomplete="off"></label>` +
+    `<div class="r2"><label>Heart rate<input id="rHr" data-rf="hr" type="text" inputmode="numeric" placeholder="bpm" autocomplete="off"></label>` +
     `<label>Cadence<input id="rCad" data-rf="cad" type="text" inputmode="numeric" placeholder="spm" autocomplete="off"></label>` +
-    `<label>Stride<input id="rStr" data-rf="stride" type="text" inputmode="decimal" placeholder="m" autocomplete="off"></label></div></details>` +
-    `<p class="hint" id="runHint">Fill in any two of distance, time and pace.</p>` +
-    `<button type="button" class="btn" data-runsave="1">Save run</button></div>` +
+    `<label>Stride<input id="rStr" data-rf="stride" type="text" inputmode="decimal" placeholder="m" autocomplete="off"></label></div></details></div>`) +
     (otherRuns.length ? `<div class="runlist"><div class="wkrow"><b>Earlier this week</b></div>${otherRuns.map(runItem).join("")}</div>` : "") +
     `</div>`;
 }
 
+const RUN_GROUP = { easy: "easy", long: "easy", tempo: "hard", race: "hard" };
+function runGroup(r) { return RUN_GROUP[r.type] || ""; }
+function sortedRuns() { return state.runs.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id)); }
+/* Pace of the latest runs against the ones before, inside one kind of run. Four are needed to say anything. */
+function runTrend(g) {
+  const rr = sortedRuns().filter((r) => runGroup(r) === g), n = Math.min(3, Math.floor(rr.length / 2));
+  if (rr.length < 4) return { runs: rr.length };
+  const avg = (a) => a.reduce((t, x) => t + x, 0) / a.length, a = rr.slice(-n), b = rr.slice(-2 * n, -n);
+  const o = { runs: rr.length, sec: Math.round(avg(a.map((x) => x.sec / x.km)) - avg(b.map((x) => x.sec / x.km))) };
+  if (a.every((x) => x.hr) && b.every((x) => x.hr)) o.hr = Math.round(avg(a.map((x) => x.hr)) - avg(b.map((x) => x.hr)));
+  return o;
+}
+let runSel = null;
 function runsCard() {
-  const runs = state.runs.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id));
+  const runs = sortedRuns();
   if (!runs.length) return "";
-  const last = runs[runs.length - 1];
-  const pts = runs.map((r) => ({ d: r.d, kg: r.sec / r.km }));
+  const have = ["easy", "hard"].filter((g) => runs.some((r) => runGroup(r) === g)), many = have.length + (runs.some((r) => !runGroup(r)) ? 1 : 0) > 1;
+  let g = runSel === null ? runGroup(runs[runs.length - 1]) : runSel;
+  if (!many || have.indexOf(g) < 0) g = "";
+  const shown = g ? runs.filter((r) => runGroup(r) === g) : runs, last = shown[shown.length - 1], tr = g || have.length === 1 && !many ? runTrend(g || have[0]) : null;
+  const pts = shown.map((r) => ({ d: r.d, kg: r.sec / r.km })), secs = pts.map((p) => p.kg);
+  const cell = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  const stats = `<div class="cstats">` + cell("Fastest", fmtDur(Math.min.apply(null, secs))) + cell("Average", fmtDur(secs.reduce((t, v) => t + v, 0) / secs.length)) +
+    (tr && tr.sec !== undefined ? cell("Trend", Math.abs(tr.sec) < 1 ? "Flat" : fmtDur(Math.abs(tr.sec)) + (tr.sec < 0 ? " faster" : " slower")) + (tr.hr !== undefined ? cell("Heart rate", (tr.hr > 0 ? "+" : "") + tr.hr + " bpm") : "") : "") + `</div>` +
+    (tr && tr.sec === undefined ? `<p class="hd">Trend shows after 4 ${g || have[0]} runs. You have ${tr.runs}.</p>` : "");
   const byWeek = {};
   runs.forEach((r) => { byWeek[r.w] = (byWeek[r.w] || 0) + r.km; });
   const weeks = Object.keys(byWeek).sort().slice(-6).reverse();
@@ -1711,9 +1756,10 @@ function runsCard() {
     `<div class="meter"><i style="width:${Math.min(100, (byWeek[w] / GOAL_KM) * 100).toFixed(0)}%"></i></div>`
   ).join("");
   const all = runs.slice().reverse().map(runItem).join("");
-  return `<section class="hcard t-run"><span class="hv">${fmtDur(last.sec / last.km)} <small>/km</small></span>` +
+  return `<section class="hcard t-run"><div class="hrow"><span class="hv">${fmtDur(last.sec / last.km)} <small>/km</small></span>` +
+    (many ? `<span class="sides" role="group" aria-label="Kind of run">${have.concat("").map((x) => `<button type="button" data-runsel="${x}" aria-pressed="${g === x}">${x === "easy" ? "Easy" : x === "hard" ? "Hard" : "All"}</button>`).join("")}</span>` : "") + `</div>` +
     `<p class="hd">Latest: ${fmtKm(last.km)} km on ${fmtDate(last.d)}</p>` +
-    (runs.length > 1 ? chart(pts, "run", fmtDur, { stats: true, invert: true }) : `<p class="hint">Log another run to see your pace graph.</p>`) +
+    (shown.length > 1 ? chart(pts, "run", fmtDur, { invert: true }) + stats : `<p class="hint">Log another ${g ? g + " " : ""}run to see your pace graph.</p>`) +
     `<p class="hd">Weekly distance, goal ${GOAL_KM} km</p>${wrows}` +
     `<details${pendingDel && pendingDel.indexOf("r|") === 0 ? " open" : ""}><summary>All runs (${runs.length})</summary>${all}</details></section>`;
 }
@@ -1963,13 +2009,13 @@ function combatLog() {
     .map((o) => `<option value="${o[0]}"${o[0] === def ? " selected" : ""}>${o[1]}</option>`).join("");
   return `<div class="runlog">` +
     (todayC.length ? `<div class="wkrow mt12"><b>Logged for ${FULL[selected]}</b></div>${todayC.map(combatDoneCard).join("")}` : "") +
-    `${todayC.length ? "<h4>Log another session</h4>" : ""}<div class="rf"><div class="r3">` +
+    logForm(todayC.length, "Log another session", `<div class="rf"><div class="r3">` +
     `<label>Date${dateField("kDate", entryDate(), `max="${ymd(new Date())}"`)}</label>` +
     `<label>Sport<select id="kSport">${opts}</select></label></div>` +
     `<div class="r3"><label>Duration (min)<input id="kMin" type="text" inputmode="numeric" placeholder="60" autocomplete="off"></label>` +
     `<label>Heart rate<input id="kHr" type="text" inputmode="numeric" placeholder="bpm" autocomplete="off"></label></div>` +
     `<p class="hint" id="kHint"></p>` +
-    `<button type="button" class="btn" data-combatsave="1">Save session</button></div>` +
+    `<button type="button" class="btn" data-combatsave="1">Save session</button></div>`) +
     (otherC.length ? `<div class="runlist"><div class="wkrow"><b>Earlier this week</b></div>${otherC.map(combatItem).join("")}</div>` : "") + `</div>`;
 }
 function saveCombat() {
@@ -2137,6 +2183,17 @@ function resetProgramStep(step) {
 }
 
 
+/* What changed on a lift since it was first logged: the weight, or the best set at the same weight. */
+function liftDelta(e) {
+  const es = e.filter((x) => x.kg > 0 || hasReps(x)), z = es[es.length - 1], a = es[0];
+  if (es.length < 2) return { dir: 0, text: "New", since: z ? z.d : "" };
+  const dk = (z.kg || 0) - (a.kg || 0);
+  if (Math.abs(dk) >= 0.05) return { dir: dk > 0 ? 1 : -1, text: (dk > 0 ? "+" : "-") + fmtU1(Math.abs(dk)) + " " + uLbl(), since: a.d };
+  const rs = es.filter((x) => hasReps(x) && Math.abs((x.kg || 0) - (z.kg || 0)) < 0.05);
+  if (rs.length < 2) return { dir: 0, text: "Same", since: a.d };
+  const dr = repsBest(rs[rs.length - 1], z.kg || 0) - repsBest(rs[0], z.kg || 0);
+  return dr ? { dir: dr > 0 ? 1 : -1, text: (dr > 0 ? "+" : "-") + Math.abs(dr) + (Math.abs(dr) === 1 ? " rep" : " reps"), since: rs[0].d } : { dir: 0, text: "Same", since: rs[0].d };
+}
 function deltaText(e) {
   if (e.length < 2) return "First entry on " + fmtDate(e[0].d);
   const diff = e[e.length - 1].kg - e[0].kg;
@@ -2152,7 +2209,7 @@ function chart(pts, cls, fmt, opt) {
   const avg = ys.reduce((t, v) => t + v, 0) / ys.length;
   let y0 = lo, y1 = hi;
   if (y1 === y0) { y0 -= 1; y1 += 1; } else { const pad = (y1 - y0) * 0.22; y0 -= pad; y1 += pad; }
-  const ticks = hi === lo ? [hi] : [hi, lo + (hi - lo) * 2 / 3, lo + (hi - lo) / 3, lo];
+  const ticks = hi === lo ? [hi] : opt.whole && hi - lo < 4 ? Array.from({ length: hi - lo + 1 }, (_, i) => hi - i) : [hi, lo + (hi - lo) * 2 / 3, lo + (hi - lo) / 3, lo];
   const labW = Math.max.apply(null, ticks.concat([avg]).map((v) => String(f(v)).length));
   const W = 320, H = 160, L = Math.max(40, Math.round(12 + labW * 6.3)), R = 14, T = 18, B = 26;
   const ts = pts.map((p) => new Date(p.d + "T00:00:00").getTime());
@@ -2166,7 +2223,7 @@ function chart(pts, cls, fmt, opt) {
     `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"></line>` +
     `<text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${f(v)}</text>`
   ).join("");
-  const avgLine = pts.length > 1 && hi !== lo
+  const avgLine = pts.length > 1 && hi !== lo && !opt.whole
     ? `<line class="avgl" x1="${L}" x2="${W - R}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}"></line>` : "";
   let vals = "";
   if (pts.length <= 8) {
@@ -2181,6 +2238,14 @@ function chart(pts, cls, fmt, opt) {
   }
   let xi = pts.length <= 5 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
   xi = xi.filter((v, i, arr) => arr.indexOf(v) === i);
+  const xEnd = X(ts[pts.length - 1]);
+  let xPrev = -99;
+  xi = xi.filter((i) => {
+    const x = X(ts[i]), ends = i === 0 || i === pts.length - 1;
+    if (!ends && (x - xPrev < 40 || xEnd - x < 58)) return false;
+    xPrev = i === 0 ? x + 18 : x;
+    return true;
+  });
   const xl = xi.map((i) => {
     const x = X(ts[i]);
     const anc = i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle");
@@ -2610,6 +2675,7 @@ function liftSessions(h) { return h ? h.e.filter((x) => x.kg > 0 || (x.sets && x
 function hasReps(x) { return !!x.sets && x.sets.some((s) => s.reps); }
 // Best set of a session as one comparable number (estimated one-rep max, or reps for bodyweight).
 function bestScore(x) { return x.sets.filter((s) => s.reps).reduce((m, s) => Math.max(m, s.kg > 0 ? s.kg * (1 + Math.min(s.reps, 20) / 30) : 0), 0) || Math.max.apply(null, x.sets.map((s) => s.reps || 0)); }
+function repsBest(x, kg) { return x.sets.filter((s) => (s.kg || 0) >= kg - 0.01).reduce((m, s) => Math.max(m, s.reps || 0), 0); }
 function repsAt(x, kg) { return x.sets.filter((s) => (s.kg || 0) >= kg - 0.01).reduce((t, s) => t + (s.reps || 0), 0); }
 /* progressing, stuck, dropping, holding, early or unclear. Uses weight and reps together:
    the same weight for more reps is progress. */
@@ -2639,27 +2705,33 @@ function daysAgo(ds) { return Math.round((new Date(ymd(new Date()) + "T00:00:00"
 function roundLoad(kg) { return unitW() === "lb" ? (Math.round((kg * LB) / 2.5) * 2.5) / LB : Math.round(kg * 2) / 2; }
 /* The next target for a lift. The app's hint on the workout screen and the AI both use this one rule:
    every planned set at the top of the range means more weight, otherwise the same weight for more reps. */
-function nextTarget(it, es) {
+const loadDown = (kg) => (unitW() === "lb" || kg < 20 ? roundLoad(kg) : Math.round(kg / 2.5) * 2.5);
+function nextTarget(it, es, asOf) {
   const pr = planRange(it.s), last = es[es.length - 1];
   if (!pr || !last || !hasReps(last)) return null;
   const top = last.kg, sets = last.sets.filter((s) => s.reps);
   const full = sets.length >= pr.sets, plan = pr.sets + " x " + pr.lo + (pr.hi > pr.lo ? "-" + pr.hi : "");
   if (!(top > 0)) return { up: false, text: full && sets.every((s) => s.reps >= pr.hi) ? "bodyweight, add a little weight or a rep per set" : "bodyweight, one more rep than " + sets.map((s) => s.reps).join(", ") };
-  if (daysAgo(last.d) >= 21) return { up: false, kg: roundLoad(top * 0.9), text: wt(roundLoad(top * 0.9)) + ", " + plan + ", lighter after " + daysAgo(last.d) + " days off" };
+  const off = daysAgo(last.d) - (asOf ? daysAgo(asOf) : 0);
+  if (off >= 21) return { up: false, kg: loadDown(top * 0.9), text: wt(loadDown(top * 0.9)) + ", " + plan + ", lighter after " + off + " days off" };
   if (full && sets.every((s) => s.reps >= pr.hi && (s.kg || top) >= top - 0.01)) {
     const step = unitW() === "lb" ? (toU(top) >= 90 ? 5 : 2.5) / LB : top >= 40 ? 2.5 : 1;
     const kg = Math.max(roundLoad(top + step), roundLoad(top) + (unitW() === "lb" ? 2.5 / LB : 0.5));
     return { up: true, kg, text: wt(kg) + ", " + plan };
   }
-  const low = (x) => { const f = x.sets.filter((s) => s.reps)[0]; return f && f.reps < pr.lo; };
+  const low = (x) => repsBest(x, x.kg) < pr.lo - (pr.lo >= 12 ? 2 : 1);
   const before = es[es.length - 2];
-  if (low(last) && before && hasReps(before) && low(before)) return { up: false, kg: roundLoad(top * 0.93), text: wt(roundLoad(top * 0.93)) + ", " + plan + ", reps fell short twice" };
+  if (low(last) && before && hasReps(before) && low(before) && repsBest(last, top) <= repsBest(before, top)) return { up: false, kg: loadDown(top * 0.93), text: wt(loadDown(top * 0.93)) + ", " + plan + ", lighter to reach " + pr.lo + " reps" };
   return { up: false, kg: top, text: wt(top) + ", one more rep than " + sets.map((s) => s.reps).join(", ") + (full ? "" : ", and all " + pr.sets + " sets") };
 }
 function nudgeFor(it, slg) {
-  const d = entryDate(), h = state.history[slg];
-  const t = nextTarget(it, liftSessions(h).filter((x) => x.d < d));
-  return t && t.up ? `<p class="nudge">Top reps last time. Try ${wt(t.kg)}.</p>` : "";
+  const d = entryDate(), es = liftSessions(state.history[slg]).filter((x) => x.d < d), last = es[es.length - 1];
+  const t = nextTarget(it, es, d), pr = planRange(it.s);
+  if (!t || !pr) return "";
+  const kg = t.kg || 0, same = Math.abs(kg - (last.kg || 0)) < 0.01;
+  const reps = same ? Math.min(pr.hi, Math.max(pr.lo, Math.min.apply(null, last.sets.filter((s) => s.reps && (s.kg || 0) >= (last.kg || 0) - 0.01).map((s) => s.reps)) + 1)) : pr.lo;
+  if (!kg && last.sets.every((s) => !s.reps || s.reps >= pr.hi)) return `<p class="nudge">Try adding a little weight</p>`;
+  return `<p class="nudge">Try ${kg ? fmtGym(kg) + " " + gymUnit() + " x " + reps : reps + " reps"}</p>`;
 }
 function sessionLine(x) {
   const m = x.d.slice(5);
@@ -2747,8 +2819,8 @@ function aiContext() {
   if (others.length) out.loggedButNotInProgram = others;
   if (state.runs.length || (state.profile && state.profile.usualKm)) {
     const rr = state.runs.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id));
-    const s = sg.running || {};
-    out.running = Object.assign({}, runContextFacts(), { paceTrend: s.paceChange, heartRateTrendBpm: s.avgHeartRateChangeBpm, recent: rr.slice(-8).map(runLine) });
+    const say = (g) => { const t = runTrend(g); return !t.runs ? undefined : t.sec === undefined ? "only " + t.runs + " logged, too few to compare" : (Math.abs(t.sec) < 1 ? "no change" : Math.abs(t.sec) + " seconds per km " + (t.sec < 0 ? "faster" : "slower")) + (t.hr !== undefined ? ", heart rate " + (t.hr > 0 ? "+" : "") + t.hr + " bpm" : ""); };
+    out.running = Object.assign({}, runContextFacts(), { paceTrendEasyRuns: say("easy"), paceTrendHardRuns: say("hard"), recent: rr.slice(-8).map(runLine) });
   }
   if (state.combat.length) {
     out.combat = Object.assign({}, sg.combat, { recent: state.combat.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-6).map((x) => x.d.slice(5) + ": " + sportName(x.sport) + " " + x.min + " min" + (x.hr ? ", heart rate " + x.hr : "")) });
@@ -2790,7 +2862,10 @@ function readAnswer(t) {
 }
 function answerHtml(t) {
   const o = readAnswer(t);
-  if (!o) return `<p class="iout">${esc(t)}</p>`;
+  if (!o) {
+    const ls = String(t || "").split("\n").filter((l) => l.trim()).map((l) => [l, l.match(/^([A-Z][A-Za-z ]{2,28}): (.+)$/)]);
+    return ls.some((x) => x[1]) ? `<div class="ans">${ls.map((x) => (x[1] ? `<p class="apt"><b>${esc(x[1][1])}</b>${esc(x[1][2])}</p>` : `<p class="apt">${esc(x[0])}</p>`)).join("")}</div>` : `<p class="iout">${esc(t)}</p>`;
+  }
   const arr = (x) => (Array.isArray(x) ? x : []);
   return `<div class="ans"><h3>${esc(o.headline)}</h3>` +
     arr(o.points).map((p) => `<p class="apt"><b>${esc(p.title)}</b>${esc(p.text)}</p>`).join("") +
@@ -2855,7 +2930,7 @@ function weeklyBasis(p) {
 function weeklyCard() {
   const st = weekStats();
   const ws = state.weeklySummary && state.weeklySummary.w === weekKey() ? state.weeklySummary : null;
-  const bodyLabel = st.bodyKgChange === null ? "body " + uLbl() : (st.bodyKgChange >= 0 ? "+" : "-") + fmtU(Math.abs(st.bodyKgChange)) + " " + uLbl();
+  const bodyLabel = !st.bodyKgChange ? "body " + uLbl() : (st.bodyKgChange >= 0 ? "+" : "-") + fmtU(Math.abs(st.bodyKgChange)) + " " + uLbl();
   return `<section class="hcard">` +
     `<div class="wsum"><div class="t-gym"><b>${st.sessionsDone}</b><span>sessions</span></div><div class="t-run"><b>${fmtKm(st.runKm)}</b><span>km run</span></div>` +
     `<div><b>${st.bodyKgLatest ? fmtU(st.bodyKgLatest) : "-"}</b><span>${bodyLabel}</span></div></div></section>` +
@@ -2901,16 +2976,7 @@ function insightSignals() {
     state.runs.forEach((r) => { kmBy[r.w] = (kmBy[r.w] || 0) + r.km; });
     const now = kmBy[cur] || 0, was = kmBy[prev] || 0;
     const rr = state.runs.slice().sort((a, b) => a.id - b.id);
-    const avg = (a) => a.reduce((t, x) => t + x, 0) / a.length;
     const o = { kmThisWeek: r2(now), kmLastWeek: r2(was), weeklyGoalKm: GOAL_KM, weekOverWeekPercent: was ? Math.round(((now - was) / was) * 100) : undefined, runsLogged: rr.length };
-    if (rr.length >= 4) {
-      const n = Math.min(3, Math.floor(rr.length / 2));
-      const a = rr.slice(-n), b = rr.slice(-2 * n, -n);
-      const dp = Math.round(avg(a.map((x) => x.sec / x.km)) - avg(b.map((x) => x.sec / x.km)));
-      o.paceChange = dp === 0 ? "no change" : Math.abs(dp) + " seconds per km " + (dp < 0 ? "faster" : "slower");
-      const ah = a.filter((x) => x.hr).map((x) => x.hr), bh = b.filter((x) => x.hr).map((x) => x.hr);
-      if (ah.length && bh.length) o.avgHeartRateChangeBpm = Math.round(avg(ah) - avg(bh));
-    }
     out.running = o;
   }
 
@@ -3074,7 +3140,9 @@ function runContextFacts() {
     runDaysPerWeekInProgram: DAY_KEYS.filter(runLike).length || undefined,
     upcomingProgramRunDays: upcoming
   };
-  if (last4.length) out.recentAveragePace = fmtDur(last4.reduce((t, r) => t + r.sec / r.km, 0) / last4.length) + " per km";
+  const ez = rr.filter((r) => runGroup(r) === "easy").slice(-4);
+  if (ez.length) out.recentAverageEasyPace = fmtDur(ez.reduce((t, r) => t + r.sec / r.km, 0) / ez.length) + " per km";
+  else if (last4.length) out.recentAveragePace = fmtDur(last4.reduce((t, r) => t + r.sec / r.km, 0) / last4.length) + " per km";
   return out;
 }
 function progSig() {
@@ -3431,6 +3499,8 @@ function cleanAiChanges(raw, scope) {
     } else if (op === "plan") {
       const name = has(c.exercise), plan = aiNormPlan(c.plan);
       if (!free(name) || !plan) return;
+      const now = getItems(ew[day]).find((i) => i.n === name);
+      if (now && aiNormPlan(now.s) === plan) return;
       out.push({ op, day, exercise: name, plan, reason });
     } else return;
     changedDay[day] = true;
@@ -4264,7 +4334,9 @@ function focusClick(e) {
   let b;
   if ((b = hit("open"))) { openFocus(b.dataset.open); render(); window.scrollTo(0, 0); return true; }
   if (hit("noteopen")) { noteOpen = !noteOpen; render(); return true; }
-  if ((b = hit("page"))) { pview = b.dataset.page; histKey = b.dataset.hk || ""; pendingDel = ""; render(); window.scrollTo(0, 0); return true; }
+  if (e.target.closest(".lo>summary")) { histOther = !e.target.closest(".lo").open; return true; }
+  if ((b = hit("runsel"))) { runSel = b.dataset.runsel; render(); return true; }
+  if ((b = hit("page"))) { runSel = null; pview = b.dataset.page; histKey = b.dataset.hk || ""; pendingDel = ""; render(); window.scrollTo(0, 0); return true; }
   if ((b = hit("fam"))) { const x = b.parentNode.scrollLeft; progCatSel = b.dataset.fam; render(); const f = document.querySelector(".pf"); if (f) f.scrollLeft = x; return true; }
   if ((b = hit("unit"))) { state.wunit = b.dataset.unit === "lb" ? "lb" : "kg"; save(); render(); return true; }
   if (!focus) return false;
@@ -4302,10 +4374,14 @@ function trainDays(wk) {
   return set.size;
 }
 function liftCard(k) {
-  const h = state.history[k], e = h.e, ek = e.filter((x) => x.kg > 0), last = ek.length ? ek[ek.length - 1] : null;
-  return `<section class="hcard"><div class="hrow"><span class="hv">${last ? fmtU(last.kg) + " <small>" + uLbl() + "</small>" : "Bodyweight"}</span>${thumb(h.n)}</div>` +
-    (ek.length ? `<p class="hd">${deltaText(ek)}</p>` : "") +
-    (ek.length > 1 ? chart(ek, "gym", fmtU1) : `<p class="hint">Log it again next session to see a graph.</p>`) + entriesList(e, k, "h") + `</section>`;
+  const h = state.history[k], e = h.e, es = liftSessions(h), last = es[es.length - 1], d = liftDelta(e);
+  const kgs = es.map((x) => x.kg || 0), flat = kgs.every((v) => Math.abs(v - kgs[0]) < 0.05), rs = es.filter(hasReps);
+  const byReps = flat && rs.length > 1, pts = byReps ? rs.map((x) => ({ d: x.d, kg: repsBest(x, x.kg || 0) })) : es.filter((x) => x.kg > 0);
+  const reps = last && hasReps(last) ? last.sets.filter((s) => s.reps).map((s) => s.reps).join(", ") : "";
+  const at = kgs[0] > 0 ? " at " + fmtU(kgs[0]) + " " + uLbl() : "";
+  return `<section class="hcard"><div class="hrow"><span class="hv">${last && last.kg > 0 ? fmtU(last.kg) + " <small>" + uLbl() + "</small>" : "Bodyweight"}</span>${thumb(h.n)}</div>` +
+    `<p class="hd">${reps ? "Last time " + reps + " reps<br>" : ""}${!last || es.length < 2 ? "First entry on " + fmtDate(e[0].d) : (d.text === "Same" ? "No change" : d.text) + " since " + fmtDate(d.since)}</p>` +
+    (pts.length > 1 ? `<p class="hd gt">${byReps ? "Best set, reps" + at : "Weight, " + uLbl()}</p>` + chart(pts, "gym", byReps ? (v) => String(Math.round(v)) : fmtU1, { whole: byReps }) : `<p class="hint">Log it again next session to see a graph.</p>`) + entriesList(e, k, "h") + `</section>`;
 }
 function histPage() {
   if (histKey === "run" && state.runs.length) return page("Runs", runsCard());
@@ -4326,23 +4402,31 @@ function historyTiles() {
     `<span class="bars" role="img" aria-label="Training days in the last six weeks: ${wk.join(", ")}">${wk.map((v, i) => `<i${i === 5 ? ' class="on"' : ""} style="height:${Math.max(8, Math.round((v / mx) * 100))}%"></i>`).join("")}</span>${ico("next")}</button>`;
   const tiles = [];
   if (state.runs.length) {
-    const rs = state.runs.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id)), z = rs[rs.length - 1];
-    tiles.push(tile("run", "Run pace", fmtDur(z.sec / z.km), "/km", spark(rs.map((r) => r.sec / r.km), true), KIND_ICON.run));
+    const rs = sortedRuns(), z = rs[rs.length - 1], g = runGroup(z), like = rs.filter((r) => runGroup(r) === g);
+    tiles.push(tile("run", g === "easy" ? "Easy run pace" : g === "hard" ? "Hard run pace" : "Run pace", fmtDur(z.sec / z.km), "/km", spark(like.map((r) => r.sec / r.km), true), KIND_ICON.run));
   }
   if (state.combat.length) {
     const cs = state.combat.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id)), z = cs[cs.length - 1];
     tiles.push(tile("combat", sportName(z.sport), String(z.min), "min", spark(cs.map((c) => c.min)), KIND_ICON.combat));
   }
-  Object.keys(state.history).filter((k) => state.history[k].e.length)
-    .sort((a, b) => {
-      const x = state.history[a], y = state.history[b], la = x.e[x.e.length - 1].d, lb = y.e[y.e.length - 1].d;
-      return la < lb ? 1 : la > lb ? -1 : x.n.localeCompare(y.n);
-    })
-    .forEach((k) => {
-      const h = state.history[k], ek = h.e.filter((x) => x.kg > 0);
-      tiles.push(tile(k, h.n, ek.length ? fmtU(ek[ek.length - 1].kg) : "BW", ek.length ? uLbl() : "", spark(ek.map((x) => x.kg)), figure(h.n) || KIND_ICON.gym));
-    });
-  return html + (tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : `<div class="empty">${KIND_ICON.gym}<b>Nothing logged yet</b><span>Open an exercise and tap a set.</span></div>`);
+  const inProg = new Set();
+  DAY_KEYS.forEach((k) => getItems(getSid(k)).forEach((i) => inProg.add(slug(i.n))));
+  const keys = Object.keys(state.history).filter((k) => state.history[k].e.length).sort((a, b) => {
+    const x = state.history[a], y = state.history[b], la = x.e[x.e.length - 1].d, lb = y.e[y.e.length - 1].d;
+    return la < lb ? 1 : la > lb ? -1 : x.n.localeCompare(y.n);
+  });
+  const mine = keys.filter((k) => inProg.has(k)), rest = keys.filter((k) => !inProg.has(k));
+  if (tiles.length) html += `<div class="tiles">${tiles.join("")}</div>`;
+  if (mine.length) html += `<h3 class="lh">In your program</h3><div class="ll">${mine.map(liftRow).join("")}</div>`;
+  if (rest.length) html += mine.length ? `<details class="fold lo"${histOther ? " open" : ""}><summary>Other lifts (${rest.length})</summary><div class="ll">${rest.map(liftRow).join("")}</div></details>` : `<h3 class="lh">Lifts</h3><div class="ll">${rest.map(liftRow).join("")}</div>`;
+  return html + (tiles.length || keys.length ? "" : `<div class="empty">${KIND_ICON.gym}<b>Nothing logged yet</b><span>Open an exercise and tap a set.</span></div>`);
+}
+let histOther = false;
+function liftRow(k) {
+  const h = state.history[k], es = liftSessions(h), z = es[es.length - 1], d = liftDelta(h.e);
+  const reps = z && hasReps(z) ? z.sets.filter((s) => s.reps).map((s) => s.reps).join(", ") : "";
+  const load = z && z.kg > 0 ? fmtU(z.kg) + " " + uLbl() : z ? "Bodyweight" : "Done";
+  return `<button type="button" class="lr" data-page="hist" data-hk="${esc(k)}">${thumb(h.n)}<span class="ln2">${esc(h.n)}<small>${load}${reps ? " x " + reps : ""}</small></span><span class="ld${d.dir > 0 ? " up" : ""}">${d.text}</span></button>`;
 }
 function planPage() {
   const p = state.profile, combatOnly = (id) => (PROGRAM_META[id] || {}).family;
@@ -4723,8 +4807,9 @@ $app.addEventListener("change", (e) => {
 $app.addEventListener("input", (e) => {
   if (e.target.type === "date") syncDateView(e.target);
   if (e.target.id === "pMaxHr") { e.target.dataset.est = "0"; return; }
+  if (e.target.id === "rType" || e.target.id === "rDate") { const o = document.getElementById("runSum"); if (o) o.textContent = runSummary(document.getElementById("rType").value, document.getElementById("rDate").value || ymd(new Date())); }
   const rf = e.target.closest("[data-rf]");
-  if (rf) { if (rf.dataset.rf in runAuto) runAuto[rf.dataset.rf] = false; return; }
+  if (rf) { if (rf.dataset.rf in runAuto) runAuto[rf.dataset.rf] = false; if (rf.dataset.rf === "km" || rf.dataset.rf === "time") recalcRun(); return; }
   const fw = e.target.closest("[data-fweight]");
   if (fw) { const v = parseKg(fw.value), o = document.getElementById("fother"); if (o) o.textContent = otherUnit(v === null ? 0 : fromGym(v)); }
   if (fw) fw.style.width = Math.max(2, fw.value.length) * 0.43 + 0.12 + "em";
