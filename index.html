@@ -2818,6 +2818,14 @@ function liftDetail(name, es) {
   if (r.length >= 2) o.lastSets = r.every((x) => x === r[0]) ? "same reps in every set" : r[r.length - 1] <= r[0] - 3 ? "reps fell a lot from first to last set" : "normal drop between sets";
   return o;
 }
+// One fix for a stuck lift, worked out here so the coach and the weekly review always say the same thing.
+function stuckFix(o, last, swap) {
+  const w = last.kg > 0 ? wt(last.kg) : "body weight", n = o.sessionsInARowAtThisWeight || 1;
+  if (o.trend === "dropping") return "go about 10 percent lighter" + (last.kg > 0 ? ", " + wt(loadDown(last.kg * 0.9)) : "") + ", for one week, then build back up";
+  if (n >= 8 && swap) return "switch to " + swap + " for 3 weeks";
+  if (o.lastSets === "reps fell a lot from first to last set") return "stay at " + w + " and rest 2 to 3 minutes between sets";
+  return "stay at " + w + " and take the last set to 1 or 2 reps from failure" + (swap ? ". Only if that does not add a rep in 2 more sessions, switch to " + swap : "");
+}
 function liftFact(it, inProg, viewed) {
   const es = liftSessions(state.history[slug(it.n)]);
   const o = { exercise: it.n, plan: it.s, bodyPart: partOf(it.n), inViewedSession: viewed || undefined };
@@ -2829,7 +2837,7 @@ function liftFact(it, inProg, viewed) {
   o.trend = liftTrend(es);
   if (t) o.next = t.text;
   Object.assign(o, liftDetail(it.n, es));
-  if (o.trend === "stuck" || o.trend === "dropping") { const sw = swapOptionsFor(it.n, inProg); if (sw.length) o.swaps = sw; }
+  if (o.trend === "stuck" || o.trend === "dropping") { const sw = swapOptionsFor(it.n, inProg); if (sw.length) o.swaps = sw; o.fix = stuckFix(o, last, sw[0]); }
   return o;
 }
 function dayStatus(k) {
@@ -2968,10 +2976,16 @@ function answerHtml(t) {
 }
 const aiBusy = { coach: false, weekly: false };
 const aiMsgs = { coach: "", weekly: "" };
+// The coach and the weekly review share one memory of what was said.
+function logAdvice(d, title, text) {
+  state.adviceLog = (state.adviceLog || []).filter((a) => !(a.s === title && (a.d === d || title === "Weekly review"))).concat({ d, s: title, t: adviceText(text) }).slice(-4);
+}
 async function getInsight() {
   if (aiBusy.coach) return;
   if (!sb || !user) { aiMsgs.coach = "Sign in to use the coach."; render(); return; }
   const payload = Object.assign({ mode: "coach" }, aiContext()), title = SESSIONS[getSid(selected)].title;
+  // run targets belong to run days: on other days it only needs to know which runs are near
+  if (payload.running && payload.viewing.type !== "run" && !(PROGRAMS[state.program].runWith || {})[selected]) payload.running = { recent: payload.running.recent.slice(-3), upcomingProgramRunDays: payload.running.upcomingProgramRunDays };
   aiBusy.coach = true; aiMsgs.coach = ""; render();
   const r = await askServer(payload);
   aiBusy.coach = false;
@@ -2979,7 +2993,7 @@ async function getInsight() {
   else {
     const d = ymd(new Date());
     state.lastInsight = { at: d, session: title, items: [{ by: "", text: r.text }], basis: contextLines(payload), sig: progSig() };
-    state.adviceLog = (state.adviceLog || []).filter((a) => !(a.d === d && a.s === title)).concat({ d, s: title, t: adviceText(r.text) }).slice(-3);
+    logAdvice(d, title, r.text);
     save();
   }
   render();
@@ -2992,7 +3006,7 @@ async function getWeekly() {
   const r = await askServer(payload);
   aiBusy.weekly = false;
   if (r.error) aiMsgs.weekly = r.error;
-  else { state.weeklySummary = { w: weekKey(), text: r.text, basis: weeklyBasis(payload) }; save(); }
+  else { state.weeklySummary = { w: weekKey(), text: r.text, basis: weeklyBasis(payload) }; logAdvice(ymd(new Date()), "Weekly review", r.text); save(); }
   render();
 }
 function weeklyPayload() {
