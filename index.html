@@ -559,6 +559,67 @@ h3{font-size:17px;margin:20px 0 4px}
 .toast-bar{bottom:calc(80px + env(safe-area-inset-bottom,0px));border-radius:16px;font-size:13px}
 .erow{gap:6px}
 .erow input,.erow select,.erow .rm,.erow .mv{min-height:40px}
+
+/* Program bar and picker */
+.week{margin-bottom:14px}
+.pbar{display:flex;align-items:center;gap:11px;width:100%;min-height:54px;margin-bottom:22px;padding:8px 8px 8px 10px;border:0;border-radius:16px;background:var(--surface);text-align:left}
+.pi{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:var(--soft);flex:none}
+.pi svg{width:16px;height:16px}
+.pnm{flex:1;min-width:0;font-size:14.5px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pnm small{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+.pbar b{padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:12.5px;font-weight:600}
+.pc{display:block;width:100%;margin-bottom:10px;padding:14px 16px;border:1.5px solid transparent;border-radius:18px;background:var(--surface);color:var(--ink);text-align:left}
+.pc.on{border-color:var(--ink);cursor:default}
+.pt{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pt b{font-size:15.5px;font-weight:600;line-height:1.25}
+.pt>svg{width:15px;height:15px;color:var(--muted);flex:none}
+.pt em{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);flex:none}
+.pt em svg{width:13px;height:13px}
+.pb{display:block;margin-top:3px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.pw{display:flex;gap:6px;margin-top:12px}
+.pw i{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--soft)}
+.pw i svg{width:13px;height:13px}
+.pw .rest{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.pa{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pa button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0;border:0;border-radius:14px;background:var(--surface);font-size:13px;font-weight:500}
+.pa svg{width:15px;height:15px}
+.pf{display:flex;gap:6px;margin:8px -18px 12px;padding:0 18px;overflow-x:auto;scrollbar-width:none}
+.pf::-webkit-scrollbar{display:none}
+.pf button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--surface);font-size:13px;font-weight:500;color:var(--muted)}
+.pf button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.fab{display:flex;align-items:center;gap:7px;width:auto;padding:0 18px 0 15px;border-radius:999px;font-size:13.5px;font-weight:600}
+.fab svg{width:17px;height:17px;margin:0}
+
+/* Settings rows */
+.rows{padding:2px 16px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;padding:0;border:0;border-top:1px solid var(--line);background:none;font-size:14.5px;text-align:left}
+.srow:first-child{border-top:0}
+.srow svg{width:14px;height:14px;color:var(--muted)}
+.srow .sides{margin:0;padding:2px;background:var(--bg)}
+.srow .sides button{min-height:32px}
+.srow select{min-height:40px;padding:0;border:0;background:none;font-size:16px;color:var(--muted);text-align:right;text-align-last:right}
+.rows .fold{border-top:1px solid var(--line)}
+.rows .fold summary{min-height:50px;font-size:14.5px;color:var(--ink)}
+
+/* Edit screen: name over sets, small controls on the right */
+.panel .erow{grid-template-columns:minmax(0,1fr) 34px 34px 34px;gap:0 2px;padding:9px 8px 9px 14px}
+.erow .nm{grid-column:1 / 2;grid-row:1}
+.erow input:not(.nm){grid-column:1 / 2;grid-row:2}
+.erow .mv,.erow .rm{grid-row:1 / 3;min-height:44px;border-radius:12px;background:none;color:var(--muted)}
+.erow select.nm,.erow input:not(.nm){min-height:28px;padding:0;border:0;border-radius:6px;background:none}
+.erow select.nm{-webkit-appearance:none;appearance:none;font-weight:500;text-overflow:ellipsis}
+.erow input:not(.nm){color:var(--muted)}
+.panel .fold{border-top:1px solid var(--line)}
+.panel .fold summary{padding:0 14px;min-height:50px}
+.panel .fold .ctl{border-top:0;padding-top:0}
+.chip{border:0;border-radius:12px;font-size:14px}
+.chip input{width:18px;height:18px}
+.inl input{width:100%;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:14px;background:var(--bg);font-size:16px}
+.fw label{position:relative}
+.fw .un{position:relative}
+.fw .un small{position:absolute;left:0;bottom:calc(100% + 4px);font-size:12.5px;white-space:nowrap;opacity:.75}
+.fw .un #fother{position:absolute;left:0;bottom:calc(100% + 4px);padding:0;border:0;background:none;font:400 12.5px/1.2 var(--body);color:var(--muted);white-space:nowrap;opacity:.75}
+.fw .un #fother::after{content:"";position:absolute;inset:-16px -8px -4px -8px}
 </style>
 </head>
 <body>
@@ -2184,25 +2245,24 @@ function exportData(kind) {
 function settingsCard() {
   let standalone = false;
   try { standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || !!window.navigator.standalone; } catch (e) {}
-  let html = `<section class="hcard"><h3 class="hn">Settings and data</h3>` +
-    `<div class="ctl2"><label for="wUnit">Weight unit</label><select id="wUnit">` +
-    `<option value="kg"${unitW() === "kg" ? " selected" : ""}>Kilograms (kg)</option><option value="lb"${unitW() === "lb" ? " selected" : ""}>Pounds (lb)</option></select></div>` +
-    `<p class="hd">Distances stay in kilometres.</p>` +
-    `<div class="inl3"><button type="button" class="btn2" data-export="csv">Get spreadsheet</button><button type="button" class="btn2" data-export="json">Get all data</button></div>`;
-  if (!standalone) {
-    html += deferredPrompt
-      ? `<button type="button" class="btn gbtn" data-install="1">Install the app</button>`
-      : `<p class="hd">Install the app: on iPhone, tap Share, then Add to Home Screen. On Android, open the browser menu and choose Install app or Add to Home screen.</p>`;
-  }
+  const u = unitW();
+  const row = (label, attr) => `<button type="button" class="srow" ${attr}><span>${label}</span>${ico("next")}</button>`;
+  let html = `<h3>Settings</h3><section class="hcard rows">` +
+    `<div class="srow"><span>Weight unit</span><span class="sides" role="group" aria-label="Weight unit"><button type="button" data-unit="kg" aria-pressed="${u === "kg"}">kg</button><button type="button" data-unit="lb" aria-pressed="${u === "lb"}">lb</button></span></div>` +
+    `<label class="srow"><span>Weigh-in day</span><select id="bodyDay">${ORDER.map((d) => `<option value="${d}"${d === state.bodyDay ? " selected" : ""}>${FULL[d]}</option>`).join("")}</select></label>` +
+    (user ? row("Profile", 'data-profile="edit"') : "") + row("Export spreadsheet", 'data-export="csv"') + row("Export all data", 'data-export="json"');
+  if (!standalone) html += deferredPrompt ? row("Install the app", 'data-install="1"') : `<details class="fold"><summary>Install the app</summary><p class="hd">iPhone: tap Share, then Add to Home Screen.<br>Android: open the browser menu, then Install app.</p></details>`;
+  if (sb && user) html += `<button type="button" class="srow" data-auth="out"><span>Sign out</span></button>`;
+  html += `</section>`;
   if (sb && user) {
     html += delStep === "confirm"
-      ? `<div class="ctl2"><p class="warn">This permanently deletes your account and all your data. Type DELETE to confirm.</p>` +
+      ? `<section class="hcard ctl2"><p class="warn">This permanently deletes your account and all your data. Type DELETE to confirm.</p>` +
         `<input id="delConfirm" type="text" autocomplete="off" autocapitalize="characters" aria-label="Type DELETE to confirm">` +
         `<div class="inl2"><button type="button" class="btn danger" data-delacc="go">Delete forever</button><button type="button" class="btn2" data-delacc="cancel">Cancel</button></div>` +
-        `<p class="hd" id="delMsg"></p></div>`
-      : `<button type="button" class="btn2 gbtn" data-auth="out">Sign out</button><button type="button" class="reset" data-delacc="ask">Delete my account</button>`;
+        `<p class="hd" id="delMsg"></p></section>`
+      : `<button type="button" class="reset" data-delacc="ask">Delete my account</button>`;
   }
-  return html + `</section>`;
+  return html;
 }
 async function delAccountStep(step) {
   if (step === "ask") { delStep = "confirm"; render(); return; }
@@ -2354,22 +2414,12 @@ function entriesList(e, key, kind) {
 
 
 function bodyView() {
-  const cur = thisWeekBody();
-  const opts = ORDER.map((d) => `<option value="${d}"${d === state.bodyDay ? " selected" : ""}>${FULL[d]}</option>`).join("");
-  const e = state.body;
-  const status = cur ? `Logged ${fmtU(cur.kg)} ${uLbl()} on ${fmtDate(cur.d)}.` : "Not logged yet this week.";
-  let hist = "";
-  if (e.length) {
-    const last = e[e.length - 1];
-    hist = `<section class="hcard"><div class="hrow"><h3 class="hn">Body weight</h3><span class="hv">${fmtU(last.kg)} ${uLbl()}</span></div>` +
-      `<p class="hd">${deltaText(e)}</p>` +
-      (e.length > 1 ? chart(e, "body", fmtU1) : `<p class="hint">Log again next week to see a graph.</p>`) +
-      entriesList(e, "", "b") + `</section>`;
-  }
-  return `<section class="hcard"><div class="ctl2"><label for="bodyDay">Weigh-in day</label><select id="bodyDay">${opts}</select></div>` +
-    `<div class="ctl2"><label for="bdKg">This week's weight</label>` +
-    `<div class="inl"><input id="bdKg" type="text" inputmode="decimal" placeholder="${uLbl()}" value="${cur ? esc(fmtU(cur.kg)) : ""}" autocomplete="off">` +
-    `<button type="button" class="btn" data-bodysave="bdKg">Save</button></div><p class="hd">${status}</p></div></section>` + hist + settingsCard();
+  const cur = thisWeekBody(), e = state.body, last = e.length ? e[e.length - 1] : null;
+  return `<section class="hcard">` +
+    (last ? `<span class="hv">${fmtU(last.kg)} <small>${uLbl()}</small></span><p class="hd">${deltaText(e)}</p>` + (e.length > 1 ? chart(e, "body", fmtU1) : "") : `<h3 class="hn">Body weight</h3>`) +
+    `<div class="inl mt12"><input id="bdKg" type="text" inputmode="decimal" placeholder="${cur ? "" : "This week, " + uLbl()}" aria-label="This week's weight in ${uLbl()}" value="${cur ? esc(fmtU(cur.kg)) : ""}" autocomplete="off">` +
+    `<button type="button" class="btn" data-bodysave="bdKg">${cur ? "Update" : "Save"}</button></div>` +
+    (e.length ? entriesList(e, "", "b") : "") + `</section>` + settingsCard();
 }
 
 function weighPrompt() {
@@ -2494,21 +2544,21 @@ function editBody(sid, items) {
   const groups = (progMode ? `<option value="" selected>Replace with a copy of...</option><optgroup label="Blank"><option value="__blankgym">Blank gym day</option><option value="__blankrun">Blank run or cardio day</option></optgroup>` : (hasCur ? "" : `<option value="" selected>Choose a session</option>`)) +
     inCat.map((id) => `<option value="${id}"${!progMode && id === bsid ? " selected" : ""}>${esc(sessLabel(id, titleCount))}</option>`).join("");
   const add = `<div class="add"><select class="nm" id="newSel" aria-label="Add an exercise">${exOptions("", true)}</select>` +
-    `<input class="nm" id="newName" type="text" placeholder="Or type your own name" autocomplete="off">` +
+    `<input class="nm" id="newName" type="text" placeholder="Or type your own" autocomplete="off">` +
     `<input id="newSets" type="text" placeholder="3 x 10" autocomplete="off"><button type="button" class="btn" data-add="1">Add</button></div>`;
   const scopeHtml = cust ? `<div class="ctl"><label for="editScope">Changes apply to</label><select id="editScope"><option value="week"${progMode ? "" : " selected"}>This week only, resets next week</option><option value="program"${progMode ? " selected" : ""}>Whole program, every week</option></select></div>` : "";
   const note = editNote ? `<p class="tip">${esc(editNote)}</p>` : "";
   if (progMode) {
     return rows + add + scopeHtml +
-      `<div class="ctl">${catHtml}<label for="sessSel">Change ${FULL[selected]}</label><select id="sessSel">${groups}</select></div>` + customControls() +
-      `<p class="tip">These changes are saved to this program and apply every week.</p>` + note;
+      `<details class="fold"${sessCatSel.cat !== sessCat(bsid) ? " open" : ""}><summary>Swap the whole session</summary><div class="ctl">${catHtml}<label for="sessSel">Session</label><select id="sessSel">${groups}</select></div></details>` + customControls() +
+      `<p class="tip">Changes apply every week.</p>` + note;
   }
   const ov = overlayId(selected);
   return rows + add + scopeHtml +
-    `<div class="ctl">${catHtml}<label for="sessSel">Session for ${FULL[selected]}</label><select id="sessSel">${groups}</select>` +
-    (ov ? `<button type="button" class="reset" data-reset="overlay">Undo this week's changes for ${FULL[selected]}</button>` : "") + `</div>` +
-    (cust ? customControls() : `<div class="ctl"><button type="button" class="btn2" data-keepprog="1">Keep these changes as my own program</button><p class="hint" id="keepMsg">Saves a new custom copy of this program that you can edit for every week. This one stays as it is.</p></div><div class="ctl">${resetProgramHtml()}</div>`) +
-    `<p class="tip">Changes here apply to ${FULL[selected]} only and go back to the program next week. Your logged weights and history are kept.</p>` + note;
+    `<details class="fold"${sessCatSel.cat !== sessCat(bsid) ? " open" : ""}><summary>Swap the whole session</summary><div class="ctl">${catHtml}<label for="sessSel">Session</label><select id="sessSel">${groups}</select></div></details>` +
+    (ov ? `<button type="button" class="reset" data-reset="overlay">Undo this week's changes</button>` : "") +
+    (cust ? customControls() : `<div class="ctl"><button type="button" class="btn2" data-keepprog="1">Save as my own program</button><p class="hint" id="keepMsg"></p></div><div class="ctl">${resetProgramHtml()}</div>`) +
+    `<p class="tip">Changes last this week only. Your history is kept.</p>` + note;
 }
 
 function dayDate(day) { const w = weekDays()[day]; return w ? w.ds : entryDate(); }
@@ -3288,16 +3338,6 @@ function cleanShare(o) {
   return { name: cleanStr(o.n, 40) || "Shared program", week, sessions, runWith: Object.keys(rw).length ? rw : undefined };
 }
 
-function programActions() {
-  let del = "";
-  if (isCustom(state.program) && PROGRAMS[state.program]) {
-    del = delProgAsk
-      ? `<div class="mt12"><p class="warn">Delete "${esc(PROGRAMS[state.program].name)}"? Your workout history is kept.</p><div class="inl2"><button type="button" class="btn danger" data-delprog="go">Delete program</button><button type="button" class="btn2" data-delprog="cancel">Cancel</button></div></div>`
-      : `<button type="button" class="reset mt8" data-delprog="ask">Delete this program</button>`;
-  }
-  return `<div class="inl2 mt8"><button type="button" class="btn2" data-newprog="1">Create program</button><button type="button" class="btn2" data-shareprog="1">Share</button></div>` +
-    `<button type="button" class="btn2 gbtn" data-aiedit="1">Ask AI to edit my program</button>` + del;
-}
 function createView() {
   const fam = FAMILIES.map((f) => {
     const o = Object.keys(PROGRAMS).filter((id) => (PROGRAM_META[id] || {}).family === f)
@@ -3582,8 +3622,8 @@ function aiEditView() {
   const a = aiEdit || { status: "idle", changes: [], request: "", msg: "", summary: "", undo: null };
   const prog = PROGRAMS[state.program];
   const note = aiScopeNote();
-  let h = `<section class="hcard"><h3 class="hn">Ask AI to edit your program</h3>` +
-    `<p class="hd">${esc(prog.name)}. Tell the AI what you want changed. It suggests, you choose, and nothing changes until you tap Apply. ${note} Each suggestion uses one of your daily credits.</p>` +
+  let h = `<section class="hcard"><h3 class="hn">${esc(prog.name)}</h3>` +
+    `<p class="hd">${note} Nothing changes until you tap Apply. Each suggestion uses one daily credit.</p>` +
     `<div class="chips">${AI_EDIT_CHIPS.map((t) => `<button type="button" class="chip" data-aichip="${esc(t)}">${esc(t)}</button>`).join("")}</div>` +
     `<div class="ctl2 mt12"><label for="aiReq">What do you want changed?</label>` +
     `<input id="aiReq" type="text" maxlength="200" value="${esc(a.request || "")}" placeholder="For example: swap incline press, add more upper chest" autocomplete="off"></div>` +
@@ -3596,7 +3636,7 @@ function aiEditView() {
       `</div><button type="button" class="btn gbtn mt8" data-aiapply="1">Apply selected</button>`;
   }
   if (a.status === "done" && a.undo) h += `<button type="button" class="btn2 gbtn" data-aiundo="1">Undo these changes</button>`;
-  return h + `<button type="button" class="btn2 gbtn" data-pback="1">Back to program</button></section>`;
+  return h + `</section>`;
 }
 function aiApply() {
   const a = aiEdit;
@@ -3708,13 +3748,13 @@ function customControls() {
 function startShare() { pview = "share"; render(); }
 function shareView() {
   const name = PROGRAMS[state.program] ? PROGRAMS[state.program].name : "Program";
-  return `<section class="hcard"><h3 class="hn">Share program</h3><p class="hd">${esc(name)}</p>` +
-    `<p class="hd">Send it straight to another Cadence Pro user. The program does not include your history, weights or profile. Your name is shown to the person who gets it.</p>` +
+  return `<section class="hcard"><h3 class="hn">${esc(name)}</h3>` +
+    `<p class="hd">Only the program and your name are sent, not your history or weights.</p>` +
     (user
       ? `<div class="ctl2"><label for="shEmail">Their Cadence Pro email</label><input id="shEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" placeholder="their email address"></div>` +
         `<button type="button" class="btn gbtn" data-sendshare="1">Send program</button><p class="hd" id="sendMsg"></p>`
       : `<p class="hd">Sign in to send a program to another Cadence Pro user's account.</p><button type="button" class="btn gbtn" data-auth="in">Sign in</button>`) +
-    `<button type="button" class="btn2 gbtn" data-pback="1">Back</button></section>`;
+    `</section>`;
 }
 function importView() {
   if (!incomingData) return "";
@@ -3959,6 +3999,7 @@ function profileView() {
     `<div class="ctl2"><label for="pEquip">Where you train</label>${sel("pEquip", EQUIP, p.equip, "Choose")}</div>` +
     `<div class="fg2"><span class="fl2">Sports and activities (optional)</span><div class="chips">${chk("pact", ACTS, (p.acts || []).map((a) => (a === "combat" ? "kickboxing" : a)))}</div></div>` +
     `<div class="ctl2"><label for="pAvoid">Exercises you can't do or have no equipment for (optional)</label><input id="pAvoid" type="text" maxlength="160" placeholder="For example: back extension, lying leg curl" value="${esc(p.avoid || "")}" autocomplete="off"></div>` +
+    `<details class="fold"><summary>Running and heart rate</summary>` +
     `<div class="ctl2"><label for="pKmGoal">Weekly running or cardio distance goal in km (optional)</label><input id="pKmGoal" type="text" inputmode="decimal" placeholder="15" value="${p.kmGoal || ""}" autocomplete="off"></div>` +
     `<div class="ctl2"><label for="pUsualKm">What you usually run in a week, in km (optional)</label><input id="pUsualKm" type="text" inputmode="decimal" placeholder="For example 10" value="${p.usualKm || ""}" autocomplete="off"></div>` +
     `<div class="ctl2"><label for="pEasyKm">A normal easy run for you is about how many km? (optional)</label><input id="pEasyKm" type="text" inputmode="decimal" placeholder="For example 5" value="${p.easyKm || ""}" autocomplete="off"></div>` +
@@ -3968,7 +4009,7 @@ function profileView() {
     `<div class="ctl2" id="pRaceWrap"${p.raceType ? "" : " hidden"}><label for="pRaceDate">Race date</label>${dateField("pRaceDate", p.raceDate || "", `min="${ymd(new Date())}"`)}</div>` +
     `<div class="ctl2"><label for="pMaxHr">Max heart rate in bpm (optional)</label><input id="pMaxHr" type="text" inputmode="numeric" placeholder="Leave blank if unsure" value="${p.maxHr || ""}" data-est="${p.maxHrEst ? "1" : "0"}" autocomplete="off">` +
     `<button type="button" class="btn2" data-hrest="1">Estimate from my age</button>` +
-    `<p class="hd">A max heart rate measured on a hard effort is better than an estimate. If you leave it blank, the app uses an estimate from your age automatically and the coach treats effort readings as approximate.</p></div>` +
+    `<p class="hd">Left blank, the app estimates it from your age.</p></div></details>` +
     `<p class="hd">Stored in your account. Only your age, sex, height, goals and training details are shared with the AI coach. Your name and exact birth date are not.</p>` +
     `<button type="button" class="btn gbtn" data-psave="1">Save</button>` +
     (first ? `<button type="button" class="btn2 gbtn" data-pskip="1">Skip for now</button>` : `<button type="button" class="btn2 gbtn" data-pcancel="1">Cancel</button>`) +
@@ -4053,57 +4094,9 @@ function scoreProgram(id, p) {
   return s;
 }
 
-function reasonFor(id, p) {
-  const m = PROGRAM_META[id];
-  const days = Number(p.days);
-  const parts = [m.days === days ? days + " days a week, as you asked" : m.days + " days a week"];
-  const tags = [];
-  (p.goals || []).forEach((g) => (GOAL_TAGS[g] || []).forEach((t) => { if (tags.indexOf(t) < 0) tags.push(t); }));
-  const hit = tags.filter((t) => m.goals.indexOf(t) >= 0).map((t) => TAG_LABELS[t]);
-  if (hit.length) parts.push("good for " + hit.join(" and "));
-  if (m.glute && p.sex === "Female") parts.push("built around glute development");
-  if (m.equip === "home") parts.push("no gym needed");
-  if (m.combat) parts.push("built around your combat training and running");
-  if (m.levels.indexOf(p.level) >= 0) parts.push("suits your experience");
-  const text = parts.join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1) + ".";
-}
 
-function recsView() {
-  const p = state.profile;
-  if (!p) {
-    return `<section class="hcard"><h3 class="hn">Programs for you</h3><p class="hd">Fill in your profile to get recommendations.</p>` +
-      `<button type="button" class="btn gbtn" data-profile="edit">Open profile</button></section>`;
-  }
-  const top = Object.keys(PROGRAMS).map((id) => ({ id, s: scoreProgram(id, p) })).filter((x) => x.s > -50).sort((a, b) => b.s - a.s).slice(0, 3);
-  const age = ageOf(p.dob);
-  const cards = top.map((x) => {
-    const pr = PROGRAMS[x.id];
-    const cur = x.id === state.program;
-    return `<section class="hcard"><div class="hrow"><h3 class="hn">${esc(pr.name)}</h3></div>` +
-      `<p class="hd">${esc(pr.blurb)}</p><p class="hd">${esc(reasonFor(x.id, p))}</p>` +
-      `<button type="button" class="btn gbtn" data-usep="${x.id}"${cur ? " disabled" : ""}>${cur ? "Currently using" : "Use this program"}</button></section>`;
-  }).join("");
-  return `<h3 class="hn">Programs for you</h3>` +
-    `<p class="blurb">Matched to your goals, schedule, experience and where you train. You can switch any time from the program menu.</p>` +
-    (age !== null && age < 18 ? `<p class="hd">You are under 18. Choose a program with a parent, coach or doctor, and focus on technique and steady progress rather than cutting weight.</p>` : "") +
-    (cards || `<p class="hd">No close match. Try the program menu to browse everything.</p>`) +
-    `<button type="button" class="btn2 gbtn" data-pback="1">Keep my current program</button>`;
-}
 
 let progCatSel = null;
-function programMenu() {
-  const inFam = (f) => Object.keys(PROGRAMS).filter((id) => (PROGRAM_META[id] || {}).family === f);
-  const fams = FAMILIES.filter((f) => inFam(f).length);
-  const curFam = (PROGRAM_META[state.program] || {}).family;
-  const fam = progCatSel && fams.indexOf(progCatSel) >= 0 ? progCatSel : (fams.indexOf(curFam) >= 0 ? curFam : fams[0]);
-  const cats = fams.map((f) => `<option value="${esc(f)}"${f === fam ? " selected" : ""}>${esc(f)} (${inFam(f).length})</option>`).join("");
-  const opts = inFam(fam).map((id) => `<option value="${id}"${id === state.program ? " selected" : ""}>${esc(PROGRAMS[id].name)}</option>`).join("");
-  const ask = fam !== curFam ? `<option value="" selected>Choose a program</option>` : "";
-  return `<label class="plabel" for="progCat">Category</label><select id="progCat">${cats}</select>` +
-    `<label class="plabel" for="progSel">Program for the week</label><select id="progSel">${ask}${opts}</select>` +
-    (user && state.profile ? `<button type="button" class="link" data-profile="recs">Recommended for you</button>` : "");
-}
 
 const ICON_ATTR = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const KIND_ICON = {
@@ -4229,6 +4222,7 @@ function figure(n, full) {
 /* ---------- Pages, icons and the one-exercise screen ---------- */
 const UI = {
   back: "M15 5l-7 7 7 7", down: "M5 9l7 7 7-7", next: "M9 5l7 7-7 7", edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5M12 7.6v.2",
+  share: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8", swap: "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4",
   plus: "M12 5v14M5 12h14", minus: "M5 12h14", spark: "M12 3.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2 6.5-2z", play: "M8 5.5v13l10-6.5z", x: "M6 6l12 12M18 6L6 18"
 };
 function ico(n) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${UI[n]}"/></svg>`; }
@@ -4281,6 +4275,29 @@ function targetReps(it, i) {
 function weightStep(kg) {
   if (unitW() === "lb") return (toU(kg || 0) >= 40 ? 5 : 2.5) / LB;
   return kg >= 20 ? 2.5 : kg >= 10 ? 1 : 0.5;
+}
+// A gym may label plates in the other unit. The workout screen can use it for the day; everything is still saved and shown elsewhere in the chosen unit.
+const GYM_UNIT_KEY = "training:gymunit";
+let gymFlip = "";
+try { gymFlip = localStorage.getItem(GYM_UNIT_KEY) || ""; } catch (e) {}
+function gymUnit() { return gymFlip === ymd(new Date()) + "|" + unitW() ? (unitW() === "lb" ? "kg" : "lb") : unitW(); }
+function flipGymUnit() {
+  gymFlip = gymUnit() === unitW() ? ymd(new Date()) + "|" + unitW() : "";
+  try { localStorage.setItem(GYM_UNIT_KEY, gymFlip); } catch (e) {}
+}
+function toGym(kg) { return gymUnit() === "lb" ? kg * LB : kg; }
+function fromGym(v) { return gymUnit() === "lb" ? v / LB : v; }
+function fmtGym(kg) { return String(Number(toGym(kg).toFixed(gymUnit() === unitW() ? 2 : 1))); }
+function otherUnit(kg) {
+  const lb = gymUnit() === "lb", u = lb ? "kg" : "lb";
+  return kg > 0 ? Math.round((lb ? kg : kg * LB) * 2) / 2 + " " + u : u;
+}
+function stepGym(kg, dir) {
+  if (gymUnit() === unitW()) return kg + dir * weightStep(dir < 0 ? kg - 0.001 : kg);
+  // converted weights are rarely round, so go to the next round number
+  const v = toGym(kg), x = dir < 0 ? v - 0.05 : v + 0.05;
+  const st = gymUnit() === "lb" ? (x >= 40 ? 5 : 2.5) : x >= 20 ? 2.5 : x >= 10 ? 1 : 0.5;
+  return fromGym((dir > 0 ? Math.floor(x / st) + 1 : Math.ceil(x / st) - 1) * st);
 }
 function setFocusWeight(kg) {
   const it = focusItem();
@@ -4350,15 +4367,15 @@ function focusView() {
   const others = items.some((x) => !x.opt && slug(x.n) !== slg && !state.done[doneKey(sid, x)]);
   const l = lastEntry(slg);
   const lr = l ? (l.sets || []).map((s) => s.reps).filter(Boolean) : [];
-  const last = l ? `Last ${l.kg > 0 ? fmtU(l.kg) + " " + uLbl() : "bodyweight"}${lr.length ? " x " + lr.join(", ") : ""}` : "";
+  const last = l ? `Last ${l.kg > 0 ? fmtGym(l.kg) + " " + gymUnit() : "bodyweight"}${lr.length ? " x " + lr.join(", ") : ""}` : "";
   const nm = sideBase(it.n) || it.n;
   let html = `<div class="fc"><header class="pg">${iconBtn("down", "Close", 'data-fclose="1"')}<span class="segs">${segs}</span>${HOWTO[slg] ? iconBtn("play", "How to", `data-how="${esc(slg)}"`) : iconBtn("edit", "Edit this day", 'data-fedit="1"')}</header>` +
     `<div class="fgx"><button type="button" class="ib" data-fmove="-1" aria-label="Previous exercise"${items[0].n === it.n ? " disabled" : ""}>${ico("back")}</button>${figure(it.n, true) || `<span class="nofig">${KIND_ICON.gym}</span>`}<button type="button" class="ib" data-fmove="1" aria-label="Next exercise"${items[items.length - 1].n === it.n ? " disabled" : ""}>${ico("next")}</button></div>` +
     `<h2>${esc(nm)}</h2><p class="pl">${esc(it.s)}${it.alt ? `<br>or ${esc(it.alt)}` : ""}</p>${sideToggle(it.n)}`;
   if (!it.opt) {
-    const w = focus.kg ? fmtU(focus.kg) : "";
+    const w = focus.kg ? fmtGym(focus.kg) : "";
     html += `<div class="fw"><button type="button" class="rb" data-fadj="-1" aria-label="Less weight">${ico("minus")}</button>` +
-      `<label><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-fweight="1" value="${esc(w)}" placeholder="0" aria-label="Weight in ${uLbl()}" style="width:${Math.max(2, w.length) * 0.43 + 0.12}em"><span>${uLbl()}</span></label>` +
+      `<label><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-fweight="1" value="${esc(w)}" placeholder="0" aria-label="Weight in ${gymUnit()}" style="width:${Math.max(2, w.length) * 0.43 + 0.12}em"><span class="un">${gymUnit()}<button type="button" id="fother" data-funit="1" aria-label="Switch to ${gymUnit() === "lb" ? "kg" : "lb"} for this workout">${otherUnit(focus.kg)}</button></span></label>` +
       `<button type="button" class="rb" data-fadj="1" aria-label="More weight">${ico("plus")}</button></div>` +
       `<p class="pl">${focus.sel >= 0 ? "Set " + (focus.sel + 1) : last}</p>${nudgeFor(it, slg)}<div class="fs">`;
     for (let i = 0; i < n; i++) {
@@ -4376,15 +4393,18 @@ function focusClick(e) {
   if ((b = hit("open"))) { openFocus(b.dataset.open); render(); window.scrollTo(0, 0); return true; }
   if (hit("noteopen")) { noteOpen = !noteOpen; render(); return true; }
   if ((b = hit("page"))) { pview = b.dataset.page; histKey = b.dataset.hk || ""; pendingDel = ""; render(); window.scrollTo(0, 0); return true; }
+  if ((b = hit("fam"))) { const x = b.parentNode.scrollLeft; progCatSel = b.dataset.fam; render(); const f = document.querySelector(".pf"); if (f) f.scrollLeft = x; return true; }
+  if ((b = hit("unit"))) { state.wunit = b.dataset.unit === "lb" ? "lb" : "kg"; save(); render(); return true; }
   if (!focus) return false;
   if (hit("fclose")) { focus = null; render(); return true; }
   if (hit("fedit")) { focus = null; customIdx = -1; editing = true; editScope = "week"; editNote = ""; render(); window.scrollTo(0, 0); return true; }
   if ((b = hit("fmove"))) { moveFocus(Number(b.dataset.fmove)); return true; }
   if ((b = hit("fadj"))) {
     const cur = focus.kg || 0, dir = Number(b.dataset.fadj);
-    setFocusWeight(Math.max(0, cur + dir * weightStep(dir < 0 ? cur - 0.001 : cur))); render(); return true;
+    setFocusWeight(Math.max(0, stepGym(cur, dir))); render(); return true;
   }
   if ((b = hit("fset"))) { tapSet(Number(b.dataset.fset)); return true; }
+  if (hit("funit")) { flipGymUnit(); render(); return true; }
   if (hit("faddset")) { focus.extra = Math.min(focus.extra + 1, 6); render(); return true; }
   if ((b = hit("freps"))) { focusReps(Number(b.dataset.freps)); return true; }
   if (hit("fclear")) { clearFocusSet(); return true; }
@@ -4453,8 +4473,36 @@ function historyTiles() {
   return html + (tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : `<div class="empty">${KIND_ICON.gym}<b>Nothing logged yet</b><span>Open an exercise and tap a set.</span></div>`);
 }
 function planPage() {
-  const prog = PROGRAMS[state.program];
-  return page("Program", `<section class="hcard"><h3 class="hn">${esc(prog.name)}</h3><p class="hd">${esc(prog.blurb)}</p><div class="pmenu">${programMenu()}</div>${programActions()}</section>`);
+  const p = state.profile, combatOnly = (id) => (PROGRAM_META[id] || {}).family;
+  const inFam = (f) => Object.keys(PROGRAMS).filter((id) => combatOnly(id) === f);
+  const short = { "Custom Program": "Mine", "Fat loss and cardio": "Fat loss", [COMBAT_FAMILY]: "With combat" };
+  const fams = (p ? ["For you"] : []).concat(FAMILIES.filter((f) => inFam(f).length));
+  const fam = progCatSel && fams.indexOf(progCatSel) >= 0 ? progCatSel : fams[0];
+  const cur = state.program;
+  const card = (id) => {
+    const pr = PROGRAMS[id], on = id === cur;
+    const wk = ORDER.map((d) => { const s = SESSIONS[on ? getSid(d) : pr.week[d]], k = s ? s.kind : "rest"; return `<i class="${k}">${k === "rest" ? "" : KIND_ICON[k] || ""}</i>`; }).join("");
+    return `<button type="button" class="pc${on ? " on" : ""}" ${on ? "disabled" : `data-usep="${esc(id)}"`} aria-label="${on ? "Current program" : "Use"} ${esc(pr.name)}">` +
+      `<span class="pt"><b>${esc(pr.name)}</b>${on ? `<em>${CHECK_ICON}</em>` : ico("next")}</span><span class="pb">${esc(pr.blurb)}</span><span class="pw" aria-hidden="true">${wk}</span></button>`;
+  };
+  const ids = fam === "For you"
+    ? Object.keys(PROGRAMS).map((id) => ({ id, s: scoreProgram(id, p) })).filter((x) => x.s > -50).sort((a, b) => b.s - a.s).slice(0, 4).map((x) => x.id)
+    : inFam(fam);
+  const age = p ? ageOf(p.dob) : null;
+  return page("Program", card(cur) + `<div class="pa">` +
+    `<button type="button" data-aiedit="1">${ico("spark")}AI edit</button><button type="button" data-newprog="1">${ico("plus")}Create</button><button type="button" data-shareprog="1">${ico("share")}Share</button></div>` +
+    (isCustom(cur) && PROGRAMS[cur] ? (delProgAsk
+      ? `<div class="hcard"><p class="warn">Delete "${esc(PROGRAMS[cur].name)}"? Your workout history is kept.</p><div class="inl2"><button type="button" class="btn danger" data-delprog="go">Delete</button><button type="button" class="btn2" data-delprog="cancel">Cancel</button></div></div>`
+      : `<button type="button" class="reset" data-delprog="ask">Delete this program</button>`) : "") +
+    `<h3>Switch program</h3><div class="pf" role="group" aria-label="Filter programs">${fams.map((f) => `<button type="button" data-fam="${esc(f)}" aria-pressed="${f === fam}">${esc(short[f] || f)}</button>`).join("")}</div>` +
+    (fam === "For you" && age !== null && age < 18 ? `<p class="hd">You are under 18. Choose a program with a parent, coach or doctor, and focus on technique and steady progress rather than cutting weight.</p>` : "") +
+    (ids.filter((id) => id !== cur).map(card).join("") || `<p class="hd">You are already on the only program here.</p>`));
+}
+function useProgram(id) {
+  const prev = state.program;
+  const go = (x) => { state.program = x; focus = null; customIdx = -1; editing = false; delProgAsk = false; pview = ""; save(); render(); window.scrollTo(0, 0); };
+  go(id);
+  showToast("Switched to " + PROGRAMS[id].name, () => { if (PROGRAMS[prev]) go(prev); });
 }
 
 function dayHead(s, sid, c, prog) {
@@ -4474,8 +4522,7 @@ function dayHead(s, sid, c, prog) {
   const note = s.cn && !(PROGRAM_META[state.program] || {}).combat ? "" : s.note;
   const more = [note, s.tip].filter(Boolean);
   const open = noteOpen || s.kind === "rest";
-  return `<div class="dh"><div><button type="button" class="pn" data-page="plan"><span>${esc(prog.name)}</span>${ico("down")}</button>` +
-    `<h2>${esc(s.title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${art}</div>` +
+  return `<div class="dh"><div><h2>${esc(s.title)}</h2>${sub ? `<p>${sub}</p>` : ""}</div>${art}</div>` +
     `<div class="da"><button type="button" class="tb" data-edit="toggle">${ico("edit")}Edit</button>` +
     (more.length && s.kind !== "rest" ? `<button type="button" class="tb" data-noteopen="1" aria-expanded="${noteOpen}">${ico("info")}About</button>` : "") + `</div>` +
     (open ? more.map((t) => `<p class="note">${esc(t)}</p>`).join("") : "");
@@ -4507,9 +4554,8 @@ function render() {
   if (pview === "aiedit") { $app.innerHTML = page("AI editor", aiEditView()); return; }
   if (pview === "import") { $app.innerHTML = topbar() + importView(); return; }
   if (pview === "profile") { $app.innerHTML = topbar() + profileView(); return; }
-  if (pview === "recs") { $app.innerHTML = page("Recommended", recsView()); return; }
-  if (pview === "plan") { $app.innerHTML = planPage(); return; }
-  if (pview === "coach") { $app.innerHTML = page("Coach", insightCard()); return; }
+  if (pview === "plan" || pview === "recs") { $app.innerHTML = planPage(); return; }
+  if (pview === "coach") { $app.innerHTML = page("AI coach", insightCard()); return; }
   if (pview === "weekly") { $app.innerHTML = page("This week", weeklyCard()); return; }
   if (pview === "addpast") { $app.innerHTML = page("Add a past entry", addEntryCard()); return; }
   if (pview === "hist") { const h = histPage(); if (h) { $app.innerHTML = h; return; } pview = ""; }
@@ -4542,10 +4588,10 @@ function render() {
   const log = s.kind === "combat" ? combatLog() : s.kind === "run" ? runLog("") :
     after ? `<details class="fold"${state.runs.some((r) => r.d === wd[selected].ds) ? " open" : ""}><summary>${KIND_ICON.run}Run after lifting</summary>${runLog(after)}</details>` : "";
   $app.innerHTML = topbar() + inboxBanner() +
-    `<div class="week" role="group" aria-label="Week">${week}</div>` + weighPrompt() +
+    `<div class="week" role="group" aria-label="Week">${week}</div>` + `<button type="button" class="pbar" data-page="plan"><span class="pi">${ico("swap")}</span><span class="pnm"><small>Program</small>${esc(prog.name)}</span><b>Change</b></button>` + weighPrompt() +
     dayHead(s, sid, counts(sid), prog) +
     (s.kind === "run" ? log + (list ? `<h3>Optional</h3>` + list : "") : list + log) +
-    tabBar() + `<button type="button" class="fab" data-page="coach" aria-label="Coach">${ico("spark")}</button>`;
+    tabBar() + `<button type="button" class="fab" data-page="coach" >${ico("spark")}AI coach</button>`;
 }
 
 $app.addEventListener("click", (e) => {
@@ -4589,10 +4635,7 @@ $app.addEventListener("click", (e) => {
   if (e.target.closest("[data-pskip]")) { state.profileSkip = true; save(); pview = ""; render(); return; }
   if (e.target.closest("[data-pcancel]") || e.target.closest("[data-pback]")) { if (!pview) editing = false; pview = ""; render(); window.scrollTo(0, 0); return; }
   const up = e.target.closest("[data-usep]");
-  if (up && PROGRAMS[up.dataset.usep]) {
-    state.program = up.dataset.usep; customIdx = -1; editing = false; pview = "";
-    save(); render(); window.scrollTo(0, 0); return;
-  }
+  if (up && PROGRAMS[up.dataset.usep]) { useProgram(up.dataset.usep); return; }
   if (e.target.closest("[data-hrest]")) {
     const age = ageOf(document.getElementById("pDob").value);
     const msg = document.getElementById("pMsg");
@@ -4686,7 +4729,7 @@ $app.addEventListener("click", (e) => {
 $app.addEventListener("change", (e) => {
   if (e.target.type === "date") syncDateView(e.target);
   if (e.target.closest("[data-rf]")) { recalcRun(); return; }
-  if (e.target.closest("[data-fweight]")) { const v = parseKg(e.target.value); setFocusWeight(v === null ? 0 : fromU(v)); return; }
+  if (e.target.closest("[data-fweight]")) { const v = parseKg(e.target.value); setFocusWeight(v === null ? 0 : fromGym(v)); return; }
   if (e.target.id === "pRace") { document.getElementById("pRaceWrap").hidden = !e.target.value; return; }
   if (e.target.id === "kSport") {
     state.combatSport = e.target.value;
@@ -4704,7 +4747,6 @@ $app.addEventListener("change", (e) => {
     if (cpr) { cpr.name = cleanStr(e.target.value, 40) || cpr.name; registerCustom(state.customPrograms); save(); render(); }
     return;
   }
-  if (e.target.id === "wUnit") { state.wunit = e.target.value === "lb" ? "lb" : "kg"; save(); render(); return; }
   if (e.target.id === "pUnit") {
     const cmEl = document.getElementById("pCm"), ftEl = document.getElementById("pFt"), inEl = document.getElementById("pIn");
     if (e.target.value === "ft") {
@@ -4727,14 +4769,6 @@ $app.addEventListener("change", (e) => {
     return;
   }
   if (e.target.id === "goalsIn") { state.goals = e.target.value.trim().slice(0, 200); save(); return; }
-  if (e.target.id === "progCat") { progCatSel = e.target.value; render(); return; }
-  if (e.target.id === "progSel") {
-    if (!PROGRAMS[e.target.value]) return;
-    if (PROGRAMS[e.target.value]) state.program = e.target.value;
-    delProgAsk = false;
-    customIdx = -1; editing = false;
-    save(); render(); return;
-  }
   if (e.target.id === "varSel") {
     state.program = e.target.value;
     customIdx = -1; editing = false;
@@ -4819,6 +4853,7 @@ $app.addEventListener("input", (e) => {
   const rf = e.target.closest("[data-rf]");
   if (rf) { if (rf.dataset.rf in runAuto) runAuto[rf.dataset.rf] = false; return; }
   const fw = e.target.closest("[data-fweight]");
+  if (fw) { const v = parseKg(fw.value), o = document.getElementById("fother"); if (o) o.textContent = otherUnit(v === null ? 0 : fromGym(v)); }
   if (fw) fw.style.width = Math.max(2, fw.value.length) * 0.43 + 0.12 + "em";
 });
 
