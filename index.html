@@ -1250,6 +1250,7 @@ function load() {
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   if (typeof user !== "undefined" && user) { setDirty(true); schedulePush(); }
+  else if (typeof knownOwner === "function" && knownOwner()) setDirty(true); // signed-in device, login not loaded yet
 }
 
 const state = load();
@@ -4316,6 +4317,75 @@ function isDirty() { try { return localStorage.getItem(DIRTY_KEY) === "1"; } cat
 function setDirty(v) {
   try { if (v) localStorage.setItem(DIRTY_KEY, "1"); else localStorage.removeItem(DIRTY_KEY); } catch (e) {}
 }
+/* Which account this device's data belongs to, and the last copy known to match the server. */
+const OWNER_KEY = "training:owner";
+const BASE_KEY = "training:base";
+function knownOwner() {
+  try {
+    const o = localStorage.getItem(OWNER_KEY);
+    if (o) return o;
+    // devices that signed in before this marker existed: read the stored login
+    const t = JSON.parse(localStorage.getItem("sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token"));
+    return (t && t.user && t.user.id) || "";
+  } catch (e) { return ""; }
+}
+function setOwner(id) { try { localStorage.setItem(OWNER_KEY, id); } catch (e) {} }
+function setBase(uid, data) {
+  try { localStorage.setItem(BASE_KEY, JSON.stringify({ u: uid, d: data })); }
+  catch (e) { try { localStorage.removeItem(BASE_KEY); } catch (e2) {} }
+}
+function getBase(uid) {
+  try {
+    const b = JSON.parse(localStorage.getItem(BASE_KEY));
+    return b && b.u === uid ? b.d : undefined;
+  } catch (e) { return undefined; }
+}
+
+/* Three-way merge: whatever changed on this device since the last sync wins,
+   deletions included. Everything else comes from the server. */
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]));
+}
+const LIST_KEY = { runs: "id", combat: "id", customPrograms: "id", body: "w", e: "d" };
+const WHOLE = { wk: 1, lastInsight: 1, lastRunCoach: 1, weeklySummary: 1, customPrograms: 1 };
+function isObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+function merge3(base, loc, rem, name, parent) {
+  if (same(loc, rem) || same(loc, base)) return rem;
+  if (same(rem, base)) return loc;
+  const listKey = LIST_KEY[name];
+  if (listKey && Array.isArray(loc) && Array.isArray(rem)) {
+    const index = (a) => new Map((Array.isArray(a) ? a : []).map((x) => [x[listKey], x]));
+    const b = index(base), l = index(loc), r = index(rem);
+    const out = [];
+    new Set([...r.keys(), ...l.keys()]).forEach((k) => {
+      const v = merge3(b.get(k), l.get(k), r.get(k), "", name);
+      if (v !== undefined) out.push(v);
+    });
+    const by = name === "runs" || name === "combat" ? "id" : "d";
+    return out.sort((p, q) => (p[by] < q[by] ? -1 : p[by] > q[by] ? 1 : 0));
+  }
+  // one custom program or one week overlay is kept whole, never mixed
+  if (isObj(loc) && isObj(rem) && !WHOLE[name] && !WHOLE[parent]) {
+    const b = isObj(base) ? base : {};
+    const out = {};
+    new Set([...Object.keys(rem), ...Object.keys(loc)]).forEach((k) => {
+      const v = merge3(b[k], loc[k], rem[k], k, name);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  return loc; // both sides changed it: this device wins
+}
+function mergeUnsynced(base, loc, remote) {
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const b = base ? normalizeState(copy(base)) : undefined;
+  const r = normalizeState(copy(remote));
+  return normalizeState(copy(merge3(b, copy(loc), r, "", "")));
+}
+
 function setSync(m) {
   syncMsg = m;
   const el = document.getElementById("sync");
@@ -4411,6 +4481,7 @@ async function pushNow() {
     const res = await sb.from("user_data").upsert({ user_id: user.id, data: snapshot, updated_at: sentAt });
     if (res.error) throw res.error;
     lastAt = Date.parse(sentAt);
+    setBase(user.id, snapshot);
     if (JSON.stringify(state) === JSON.stringify(snapshot)) setDirty(false);
     setSync("Saved");
   } catch (e) {
@@ -4422,6 +4493,9 @@ async function pushNow() {
 
 async function onSignedIn(session, mode) {
   user = session.user;
+  const owner = knownOwner();
+  const sameOwner = !owner || owner === user.id;
+  if (!owner) setOwner(user.id);
   try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
   $app.innerHTML = topbar() + `<p class="blurb">Loading your data...</p>`;
   try {
@@ -4431,10 +4505,14 @@ async function onSignedIn(session, mode) {
     let needPush = !has;
     if (has) {
       lastAt = Date.parse(r.data.updated_at) || 0;
-      if (mode === "merge" || isDirty()) { replaceState(mergeState(state, r.data.data)); needPush = true; }
+      const remote = JSON.parse(JSON.stringify(r.data.data));
+      if (isDirty() && sameOwner) { replaceState(mergeUnsynced(getBase(user.id), state, r.data.data)); needPush = true; }
+      else if (mode === "merge" || isDirty()) { replaceState(mergeState(state, r.data.data)); needPush = true; }
       else replaceState(normalizeState(JSON.parse(JSON.stringify(r.data.data))));
+      setBase(user.id, remote);
       try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     }
+    setOwner(user.id);
     if (needPush) { setDirty(true); await pushNow(); }
     setSync("Synced");
   } catch (e) {
@@ -4546,6 +4624,8 @@ async function doSignOut() {
     localStorage.removeItem(KEY);
     localStorage.removeItem(DIRTY_KEY);
     localStorage.removeItem(GUEST_KEY);
+    localStorage.removeItem(OWNER_KEY);
+    localStorage.removeItem(BASE_KEY);
   } catch (e) {}
   location.reload();
 }
@@ -4566,6 +4646,7 @@ document.addEventListener("visibilitychange", async () => {
     if (r.error || !r.data || !r.data.data) return;
     if (!(Date.parse(r.data.updated_at) > lastAt) || isDirty()) return;
     lastAt = Date.parse(r.data.updated_at);
+    setBase(user.id, r.data.data);
     replaceState(normalizeState(JSON.parse(JSON.stringify(r.data.data))));
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     const a = document.activeElement;
