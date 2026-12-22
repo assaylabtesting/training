@@ -620,6 +620,40 @@ h3{font-size:17px;margin:20px 0 4px}
 .fw .un small{position:absolute;left:0;bottom:calc(100% + 4px);font-size:12.5px;white-space:nowrap;opacity:.75}
 .fw .un #fother{position:absolute;left:0;bottom:calc(100% + 4px);padding:0;border:0;background:none;font:400 12.5px/1.2 var(--body);color:var(--muted);white-space:nowrap;opacity:.75}
 .fw .un #fother::after{content:"";position:absolute;inset:-16px -8px -4px -8px}
+
+/* AI coach */
+.ans h3{margin:0 0 12px;font-family:var(--display);font-weight:600;font-size:23px;line-height:1.15}
+.ans ul{list-style:none;margin:0 0 6px;padding:0}
+.ans li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.ans li:first-child{border-top:0}
+.ans li .th{width:42px;height:42px;background:var(--bg)}
+.ans li b{display:block;font-size:14.5px;font-weight:600;line-height:1.3}
+.ans li span>span{font-size:13.5px;color:var(--muted)}
+.apt{margin:0 0 12px;font-size:14px;line-height:1.45}
+.apt b{display:block;font-size:12.5px;font-weight:500;color:var(--muted)}
+.aw{display:flex;gap:9px;margin:6px 0 10px;padding:11px 12px;border-radius:12px;background:var(--bg);font-size:13.5px;line-height:1.4}
+.aw svg{width:17px;height:17px;flex:none;margin-top:1px}
+.hcard .ah{margin:0 0 6px}
+.hcard .fold{margin-top:4px}
+.hcard .fold p{margin:0 0 6px}
+.aie h3{margin:0 0 10px;font-size:19px}
+.aie .sides{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:0 0 6px;background:var(--bg)}
+.aie .sides button{padding:0 6px}
+.aie .pf{margin:8px -16px 10px;padding:0 16px}
+.aie .pf button{background:var(--bg);color:var(--ink);font-weight:400}
+.air{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.air input{min-height:46px;padding:0 14px;border:1px solid transparent;border-radius:14px;background:var(--bg);font-size:16px}
+.air .btn{padding:0 20px;min-height:46px}
+.ais{margin:16px 0 4px;font-size:15px;font-weight:500;line-height:1.4}
+.aic h4{margin:14px 0 0;font-size:12.5px;font-weight:500;color:var(--muted)}
+.aic label{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.aic h4+label,.aic label:first-child{border-top:0}
+.aic input{width:20px;height:20px;flex:none;accent-color:var(--ink)}
+.aic span{flex:1;min-width:0}
+.aic b{display:block;font-size:14.5px;font-weight:500;line-height:1.3}
+.aic small{display:block;font-size:12.5px;color:var(--muted)}
+.aic em{font-family:var(--display);font-style:normal;font-weight:600;font-size:17px;white-space:nowrap}
+.aic label:has(input:not(:checked)) span,.aic label:has(input:not(:checked)) em{opacity:.45}
 </style>
 </head>
 <body>
@@ -1833,20 +1867,6 @@ function entryOn(slg, d) {
 function setsText(x) {
   return (x.sets || []).map((s) => (s.kg ? fmtU(s.kg) : "BW") + (s.reps ? " x " + s.reps : "")).join(", ");
 }
-function nudgeFor(it, slg) {
-  const pr = planRange(it.s);
-  const h = state.history[slg];
-  if (!pr || !h) return "";
-  const d = entryDate();
-  const prev = h.e.filter((x) => x.d < d && x.sets && x.sets.some((s) => s.reps));
-  if (prev.length < 2) return "";
-  const two = prev.slice(-2);
-  const hit = two.every((x) => x.sets.filter((s) => s.reps).every((s) => s.reps >= pr.hi));
-  const top = two[1].kg;
-  if (!hit || !(top > 0)) return "";
-  const stepKg = unitW() === "lb" ? (top >= 40 ? 5 : 2.5) / LB : (top >= 40 ? 2.5 : 1);
-  return `<p class="nudge">Top reps twice in a row. Try ${fmtU(top + stepKg)} ${uLbl()}.</p>`;
-}
 function recordSet(slg, name, i, field, val) {
   const d = entryDate();
   const h = state.history[slg] || (state.history[slg] = { n: name, e: [] });
@@ -2024,197 +2044,7 @@ function weekStats() {
     bodyKgChange: bw.length === 2 ? Math.round((bw[1].kg - bw[0].kg) * 10) / 10 : null
   };
 }
-function weeklyCard() {
-  const st = weekStats();
-  const ws = state.weeklySummary && state.weeklySummary.w === weekKey() ? state.weeklySummary : null;
-  const bodyLabel = st.bodyKgChange === null ? "body " + uLbl() : (st.bodyKgChange >= 0 ? "+" : "-") + fmtU(Math.abs(st.bodyKgChange)) + " " + uLbl();
-  return `<section class="hcard">` +
-    `<div class="wsum"><div class="t-gym"><b>${st.sessionsDone}</b><span>sessions</span></div><div class="t-run"><b>${fmtKm(st.runKm)}</b><span>km run</span></div>` +
-    `<div><b>${st.bodyKgLatest ? fmtU(st.bodyKgLatest) : "-"}</b><span>${bodyLabel}</span></div></div>` +
-    (ws ? `<p class="iout">${esc(ws.text)}</p>` + (ws.basis && ws.basis.length ? `<details class="mt8"><summary>What the weekly review used</summary>${ws.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "")
-        : `<button type="button" class="btn gbtn" data-weekly="1">Get weekly summary</button><p class="hd">One review a week.</p>`) +
-    `<p class="iout" id="weeklyOut"></p></section>`;
-}
 // Facts for the weekly review: the whole week plus the last six weeks. No advice, only numbers.
-function weeklyPayload() {
-  syncGoal();
-  const prog = PROGRAMS[state.program], ew = weekNow(state.program);
-  const cur = weekKey();
-  const m0 = new Date(cur + "T00:00:00");
-  const weekKeys = [];
-  for (let i = 5; i >= 0; i--) weekKeys.push(ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7 * i)));
-  const today = ymd(new Date());
-  const dayIndex = DAY_KEYS.indexOf(todayKey()) + 1;
-  const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
-
-  // planned sets per exercise name, to estimate volume when sets were not logged one by one
-  const planSets = {};
-  DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => { if (!(i.n in planSets)) planSets[i.n] = plannedSets(i.s); }));
-  const PARTS = ["chest", "back", "shoulders", "arms", "quads", "hamstrings and glutes", "calves", "core"];
-  const vol = {}; PARTS.forEach((pt) => { vol[pt] = weekKeys.map(() => 0); });
-  const freq = {}; PARTS.forEach((pt) => { freq[pt] = {}; });
-  let loggedSets = 0, estimatedSets = 0, pushSets = 0, pullSets = 0;
-  const PULL = new Set(["Biceps curl", "Hammer curl", "Rear delt fly", "Face pull"]);
-  const PUSH = new Set(["Triceps pushdown", "Overhead triceps extension"]);
-  let quads4 = 0, hg4 = 0;
-  Object.keys(state.history).forEach((k) => state.history[k].e.forEach((e) => {
-    const wi = weekKeys.indexOf(wkOf(e.d));
-    if (wi < 0) return;
-    const name = state.history[k].n, part = partOf(name);
-    const lg = (e.sets || []).filter((x) => x.reps || x.kg);
-    const n = lg.length || planSets[name] || 0;
-    if (!n) return;
-    if (lg.length) loggedSets += n; else estimatedSets += n;
-    if (vol[part]) {
-      vol[part][wi] += n;
-      if (wi === 5 && n >= 2) freq[part][e.d] = true;
-    }
-    if (wi >= 2) {
-      if (part === "back" || PULL.has(name)) pullSets += n;
-      else if (part === "chest" || PUSH.has(name) || part === "shoulders") pushSets += n;
-      if (part === "quads") quads4 += n;
-      if (part === "hamstrings and glutes") hg4 += n;
-    }
-  }));
-  const hardSets = {};
-  PARTS.forEach((pt) => { if (vol[pt].some((x) => x)) hardSets[pt] = vol[pt]; });
-  const frequencyThisWeek = {};
-  PARTS.forEach((pt) => { const n = Object.keys(freq[pt]).length; if (n) frequencyThisWeek[pt] = n; });
-
-  // this week day by day, only as a count of what was planned and what happened
-  const days = DAY_KEYS.map((k, idx) => {
-    const ds = ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() + idx));
-    const sid = ew[k], ss = SESSIONS[sid];
-    const kind = ss ? ss.kind : "rest";
-    let status = "rest";
-    if (kind === "gym") {
-      const c = counts(sid, ds);
-      let entries = 0;
-      Object.keys(state.history).forEach((hk) => state.history[hk].e.forEach((e) => { if (e.d === ds) entries++; }));
-      const done = Math.max(c.done, entries);
-      status = ds > today ? "upcoming" : done >= Math.max(1, Math.ceil(c.total * 0.8)) ? "done" : done > 0 ? "partly done" : ds === today ? "not logged yet" : "missed";
-    } else if (kind === "run" || kind === "combat") {
-      const logged = kind === "run" ? state.runs.some((r) => r.d === ds) : state.combat.some((c) => c.d === ds);
-      status = logged ? "done" : ds > today ? "upcoming" : ds === today ? "not logged yet" : "missed";
-    }
-    return { day: FULL[k], type: kind, status };
-  });
-  const planned = (kind) => days.filter((d) => d.type === kind).length;
-  const dayCount = (wk) => {
-    const set = new Set();
-    Object.keys(state.history).forEach((k) => state.history[k].e.forEach((x) => { if (wkOf(x.d) === wk) set.add(x.d); }));
-    state.runs.forEach((r) => { if (r.w === wk) set.add(r.d); });
-    state.combat.forEach((c) => { if (c.w === wk) set.add(c.d); });
-    return set.size;
-  };
-  const trainingDays = weekKeys.map(dayCount);
-  let streak = 0;
-  for (let i = 4; i >= 0 && trainingDays[i] >= 2; i--) streak++;
-
-  // lifts: first and latest top weight over the window
-  const trends = [];
-  Object.keys(state.history).forEach((k) => {
-    const h = state.history[k];
-    const es = h.e.filter((e) => e.d >= weekKeys[0] && e.kg > 0);
-    if (es.length >= 2) {
-      const a = es[0].kg, z = es[es.length - 1].kg;
-      trends.push({ exercise: h.n, sessions: es.length, firstKg: a, latestKg: z, percentChange: Math.round(((z - a) / a) * 1000) / 10 });
-    }
-  });
-  trends.sort((a, b) => b.sessions - a.sessions);
-  const sg = insightSignals();
-
-  // running and combat by week
-  const maxHr = effMaxHr();
-  const runsByWeek = weekKeys.map((wk) => {
-    const rs = state.runs.filter((r) => r.w === wk);
-    if (!rs.length) return { weekStarting: wk, km: 0, runs: 0 };
-    const km = rs.reduce((t, r) => t + r.km, 0), sec = rs.reduce((t, r) => t + r.sec, 0);
-    const hr = rs.filter((r) => r.hr).map((r) => r.hr);
-    const out = { weekStarting: wk, km: r2(km), runs: rs.length, longestKm: r2(Math.max.apply(null, rs.map((r) => r.km))), averagePace: fmtDur(sec / km) + " per km" };
-    if (hr.length && maxHr) out.averageHeartRatePercentOfMax = Math.round((hr.reduce((t, x) => t + x, 0) / hr.length / maxHr.bpm) * 100);
-    return out;
-  });
-  const combatByWeek = weekKeys.map((wk) => state.combat.filter((c) => c.w === wk).reduce((t, c) => t + c.min, 0));
-  const weeksOfData = weekKeys.filter((wk, i) => trainingDays[i] > 0).length;
-  const cf = coachFacts();
-  const out = {
-    mode: "weekly",
-    weekStarting: cur, today, dayOfWeek: dayIndex, weekFinished: dayIndex === 7, weeksOfData,
-    program: prog.name, units: unitW(), goals: String(state.goals || "").slice(0, 200), profile: profileForAI(),
-    weeksOldestToCurrent: weekKeys,
-    adherence: { plannedGymDays: planned("gym"), plannedRunDays: planned("run"), plannedCombatDays: planned("combat"), thisWeek: days },
-    hardSetsByBodyPartByWeek: hardSets,
-    setsCounted: { loggedSetByTheUser: loggedSets, estimatedFromThePlan: estimatedSets },
-    plannedSetsPerWeekByBodyPart: cf.plannedSetsPerWeekByBodyPart,
-    daysWithTwoOrMoreSetsThisWeek: frequencyThisWeek,
-    balanceLast4Weeks: { pushSets, pullSets, pushToPullRatio: pullSets ? r2(pushSets / pullSets) : undefined, quadSets: quads4, hamstringAndGluteSets: hg4 },
-    trainingDaysPerWeek: trainingDays, consecutiveCompletedWeeksWith2PlusTrainingDays: streak,
-    liftTrends: trends.slice(0, 8),
-    stalledLifts: sg.stalledLifts, readyToAddWeight: sg.readyToAddWeight, notTrainedRecently: sg.notTrainedRecently,
-    combatMinutesByWeek: combatByWeek,
-    bodyWeights: state.body.slice(-8).map((x) => ({ date: x.d, kg: x.kg })), bodyWeightTrend: sg.bodyWeight
-  };
-  if (state.runs.length) {
-    out.runningByWeek = runsByWeek;
-    out.runningTrend = sg.running;
-    out.runContext = (runContextFacts() || undefined);
-  }
-  return out;
-}
-function weeklyBasis(p) {
-  const L = [];
-  const a = p.adherence || {};
-  const d = (a.thisWeek || []).filter((x) => x.type !== "rest");
-  const done = d.filter((x) => x.status === "done").length;
-  const ahead = d.filter((x) => x.status === "upcoming").length;
-  L.push("Week of " + fmtDate(p.weekStarting) + " (day " + p.dayOfWeek + " of 7): " + done + " of " + d.length + " planned sessions done" + (ahead ? ", " + ahead + " still ahead" : "") + ".");
-  const hs = p.hardSetsByBodyPartByWeek || {};
-  const parts = Object.keys(hs);
-  if (parts.length) L.push("Sets this week so far (older weeks in the summary): " + parts.map((k) => k + " " + hs[k][5]).join(", ") + ".");
-  const ps = p.plannedSetsPerWeekByBodyPart || {};
-  if (Object.keys(ps).length) L.push("Planned per week: " + Object.keys(ps).map((k) => k + " " + ps[k]).join(", ") + ".");
-  const sc = p.setsCounted || {};
-  L.push("Sets counted: " + sc.loggedSetByTheUser + " logged by you, " + sc.estimatedFromThePlan + " estimated from the plan.");
-  const b = p.balanceLast4Weeks || {};
-  if (b.pushToPullRatio) L.push("Push to pull over the last 4 weeks: " + b.pushSets + " to " + b.pullSets + " sets (ratio " + b.pushToPullRatio + ").");
-  L.push("Training days per week, oldest to this week: " + (p.trainingDaysPerWeek || []).join(", ") + ".");
-  (p.liftTrends || []).slice(0, 3).forEach((x) => L.push(x.exercise + ": " + x.firstKg + " to " + x.latestKg + " kg over " + x.sessions + " sessions."));
-  if (p.runningByWeek) L.push("Running km per week: " + p.runningByWeek.map((x) => x.km).join(", ") + ".");
-  if ((p.combatMinutesByWeek || []).some((x) => x)) L.push("Combat minutes per week: " + p.combatMinutesByWeek.join(", ") + ".");
-  if ((p.bodyWeights || []).length) L.push("Body weigh-ins: " + p.bodyWeights.length + ", latest " + p.bodyWeights[p.bodyWeights.length - 1].kg + " kg.");
-  return L;
-}
-async function getWeekly() {
-  const out = document.getElementById("weeklyOut");
-  const btn = document.querySelector("[data-weekly]");
-  if (!sb || !user) { out.textContent = "Sign in to get a weekly summary."; return; }
-  out.textContent = "Thinking...";
-  if (btn) btn.disabled = true;
-  try {
-    const s = await sb.auth.getSession();
-    const token = s.data && s.data.session ? s.data.session.access_token : "";
-    const payload = weeklyPayload();
-    const res = await fetch("/api/insight", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(payload)
-    });
-    let data = null;
-    try { data = await res.json(); } catch (e) {}
-    if (!res.ok || !data || !data.insight) {
-      out.textContent = (data && data.error) || "Weekly summaries work on your live site.";
-      if (btn) btn.disabled = false;
-      return;
-    }
-    state.weeklySummary = { w: weekKey(), text: data.insight, basis: weeklyBasis(payload) };
-    save();
-    render();
-  } catch (e) {
-    out.textContent = "Could not reach the server. Try again.";
-    if (btn) btn.disabled = false;
-  }
-}
 
 function download(name, text, type) {
   const blob = new Blob([text], { type });
@@ -2306,13 +2136,6 @@ function resetProgramStep(step) {
   save(); render();
 }
 
-function aiEntry(x) {
-  return {
-    date: x.d,
-    kg: x.kg > 0 ? x.kg : undefined,
-    sets: x.sets ? x.sets.map((s) => (s.kg ? Math.round(s.kg * 10) / 10 : "BW") + "x" + (s.reps || "?")) : undefined
-  };
-}
 
 function deltaText(e) {
   if (e.length < 2) return "First entry on " + fmtDate(e[0].d);
@@ -2737,18 +2560,322 @@ function effMaxHr() {
   return null;
 }
 
-function hitTopTwice(it) {
-  const pr = planRange(it.s);
-  const h = state.history[slug(it.n)];
-  if (!pr || !h) return false;
-  const d = entryDate();
-  const prev = h.e.filter((x) => x.d < d && x.sets && x.sets.some((s) => s.reps));
-  if (prev.length < 2) return false;
-  const two = prev.slice(-2);
-  return two.every((x) => x.sets.filter((s) => s.reps).every((s) => s.reps >= pr.hi)) && two[1].kg > 0;
+
+// Hard sets per body part for the last six weeks, oldest first, plus what is planned.
+function volumeFacts() {
+  const ew = weekNow(state.program), m0 = new Date(weekKey() + "T00:00:00"), weekKeys = [];
+  for (let i = 5; i >= 0; i--) weekKeys.push(ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7 * i)));
+  // planned sets per exercise name, to estimate volume when sets were not logged one by one
+  const planSets = {};
+  DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => { if (!(i.n in planSets)) planSets[i.n] = plannedSets(i.s); }));
+  const PARTS = ["chest", "back", "shoulders", "arms", "quads", "hamstrings and glutes", "calves", "core"];
+  const vol = {}; PARTS.forEach((pt) => { vol[pt] = weekKeys.map(() => 0); });
+  const freq = {}; PARTS.forEach((pt) => { freq[pt] = {}; });
+  let loggedSets = 0, estimatedSets = 0, pushSets = 0, pullSets = 0;
+  const PULL = new Set(["Biceps curl", "Hammer curl", "Rear delt fly", "Face pull"]);
+  const PUSH = new Set(["Triceps pushdown", "Overhead triceps extension"]);
+  let quads4 = 0, hg4 = 0;
+  Object.keys(state.history).forEach((k) => state.history[k].e.forEach((e) => {
+    const wi = weekKeys.indexOf(wkOf(e.d));
+    if (wi < 0) return;
+    const name = state.history[k].n, part = partOf(name);
+    const lg = (e.sets || []).filter((x) => x.reps || x.kg);
+    const n = lg.length || planSets[name] || 0;
+    if (!n) return;
+    if (lg.length) loggedSets += n; else estimatedSets += n;
+    if (vol[part]) {
+      vol[part][wi] += n;
+      if (wi === 5 && n >= 2) freq[part][e.d] = true;
+    }
+    if (wi >= 2) {
+      if (part === "back" || PULL.has(name)) pullSets += n;
+      else if (part === "chest" || PUSH.has(name) || part === "shoulders") pushSets += n;
+      if (part === "quads") quads4 += n;
+      if (part === "hamstrings and glutes") hg4 += n;
+    }
+  }));
+  const hardSets = {};
+  PARTS.forEach((pt) => { if (vol[pt].some((x) => x)) hardSets[pt] = vol[pt]; });
+  const frequencyThisWeek = {};
+  PARTS.forEach((pt) => { const n = Object.keys(freq[pt]).length; if (n) frequencyThisWeek[pt] = n; });
+
+  const planned = coachFacts().plannedSetsPerWeekByBodyPart;
+  return { hardSets, frequency: frequencyThisWeek, pushSets, pullSets, quads: quads4, hamsGlutes: hg4, logged: loggedSets, estimated: estimatedSets, planned };
+}
+/* ---------- What the AI is told ----------
+   One summary for every AI feature, already worked out and in the person's own unit,
+   so the AI explains and decides instead of doing arithmetic on raw logs. */
+const wt = (kg) => fmtU(kg) + " " + uLbl();
+function liftSessions(h) { return h ? h.e.filter((x) => x.kg > 0 || (x.sets && x.sets.some((s) => s.reps))) : []; }
+function hasReps(x) { return !!x.sets && x.sets.some((s) => s.reps); }
+// Best set of a session as one comparable number (estimated one-rep max, or reps for bodyweight).
+function bestScore(x) { return x.sets.filter((s) => s.reps).reduce((m, s) => Math.max(m, s.kg > 0 ? s.kg * (1 + Math.min(s.reps, 20) / 30) : 0), 0) || Math.max.apply(null, x.sets.map((s) => s.reps || 0)); }
+function repsAt(x, kg) { return x.sets.filter((s) => (s.kg || 0) >= kg - 0.01).reduce((t, s) => t + (s.reps || 0), 0); }
+/* progressing, stuck, dropping, holding, early or unclear. Uses weight and reps together:
+   the same weight for more reps is progress. */
+function liftTrend(es) {
+  let r = es.filter(hasReps).slice(-8);
+  if (r.some((x) => x.kg > 0)) r = r.filter((x) => x.kg > 0);
+  if (r.length >= 4) {
+    const now = r.slice(-3), old = r.slice(0, -3);
+    const top = (a) => a.reduce((m, x) => Math.max(m, bestScore(x)), 0);
+    const a = top(old), z = top(now);
+    if (z > a * 1.01) return "progressing";
+    const kg = Math.max.apply(null, now.map((x) => x.kg || 0));
+    if (kg >= Math.max.apply(null, old.map((x) => x.kg || 0)) - 0.01) {
+      const most = (l) => l.reduce((m, x) => Math.max(m, repsAt(x, kg)), 0);
+      if (most(now) > most(old)) return "progressing";
+    }
+    if (z < a * 0.95) return "dropping";
+    return r.length >= 5 ? "stuck" : "holding";
+  }
+  if (es.length >= 4 && !r.length) {
+    const a = es[es.length - 4].kg, z = es[es.length - 1].kg;
+    return z > a ? "progressing" : z < a * 0.95 ? "dropping" : "unclear";
+  }
+  return "early";
+}
+function daysAgo(ds) { return Math.round((new Date(ymd(new Date()) + "T00:00:00") - new Date(ds + "T00:00:00")) / 864e5); }
+function roundLoad(kg) { return unitW() === "lb" ? (Math.round((kg * LB) / 2.5) * 2.5) / LB : Math.round(kg * 2) / 2; }
+/* The next target for a lift. The app's hint on the workout screen and the AI both use this one rule:
+   every planned set at the top of the range means more weight, otherwise the same weight for more reps. */
+function nextTarget(it, es) {
+  const pr = planRange(it.s), last = es[es.length - 1];
+  if (!pr || !last || !hasReps(last)) return null;
+  const top = last.kg, sets = last.sets.filter((s) => s.reps);
+  const full = sets.length >= pr.sets, plan = pr.sets + " x " + pr.lo + (pr.hi > pr.lo ? "-" + pr.hi : "");
+  if (!(top > 0)) return { up: false, text: full && sets.every((s) => s.reps >= pr.hi) ? "bodyweight, add a little weight or a rep per set" : "bodyweight, one more rep than " + sets.map((s) => s.reps).join(", ") };
+  if (daysAgo(last.d) >= 21) return { up: false, kg: roundLoad(top * 0.9), text: wt(roundLoad(top * 0.9)) + ", " + plan + ", lighter after " + daysAgo(last.d) + " days off" };
+  if (full && sets.every((s) => s.reps >= pr.hi && (s.kg || top) >= top - 0.01)) {
+    const step = unitW() === "lb" ? (toU(top) >= 90 ? 5 : 2.5) / LB : top >= 40 ? 2.5 : 1;
+    const kg = Math.max(roundLoad(top + step), roundLoad(top) + (unitW() === "lb" ? 2.5 / LB : 0.5));
+    return { up: true, kg, text: wt(kg) + ", " + plan };
+  }
+  const low = (x) => { const f = x.sets.filter((s) => s.reps)[0]; return f && f.reps < pr.lo; };
+  const before = es[es.length - 2];
+  if (low(last) && before && hasReps(before) && low(before)) return { up: false, kg: roundLoad(top * 0.93), text: wt(roundLoad(top * 0.93)) + ", " + plan + ", reps fell short twice" };
+  return { up: false, kg: top, text: wt(top) + ", one more rep than " + sets.map((s) => s.reps).join(", ") + (full ? "" : ", and all " + pr.sets + " sets") };
+}
+function nudgeFor(it, slg) {
+  const d = entryDate(), h = state.history[slg];
+  const t = nextTarget(it, liftSessions(h).filter((x) => x.d < d));
+  return t && t.up ? `<p class="nudge">Top reps last time. Try ${wt(t.kg)}.</p>` : "";
+}
+function sessionLine(x) {
+  const m = x.d.slice(5);
+  if (!hasReps(x)) return m + ": " + (x.kg > 0 ? wt(x.kg) + ", reps not logged" : "done");
+  const s = x.sets.filter((q) => q.reps), one = s.every((q) => (q.kg || 0) === (s[0].kg || 0));
+  const w = (q) => (q.kg > 0 ? fmtU(q.kg) : "bodyweight ");
+  return m + ": " + (one ? w(s[0]) + "x" + s.map((q) => q.reps).join(",") : s.map((q) => w(q) + "x" + q.reps).join(", "));
+}
+function liftFact(it, inProg, viewed) {
+  const es = liftSessions(state.history[slug(it.n)]);
+  const o = { exercise: it.n, plan: it.s, bodyPart: partOf(it.n), inViewedSession: viewed || undefined };
+  if (!es.length) { o.recent = "never logged"; return o; }
+  const last = es[es.length - 1], t = nextTarget(it, es);
+  o.timesLogged = es.length;
+  o.lastDone = daysAgo(last.d) === 0 ? "today" : daysAgo(last.d) + " days ago";
+  o.recent = es.slice(viewed ? -8 : -5).map(sessionLine);
+  o.trend = liftTrend(es);
+  if (t) o.next = t.text;
+  if (o.trend === "stuck" || o.trend === "dropping") { const sw = swapOptionsFor(it.n, inProg); if (sw.length) o.swaps = sw; }
+  return o;
+}
+function dayStatus(k) {
+  const ds = weekDays()[k].ds, today = ymd(new Date()), sid = getSid(k), kind = SESSIONS[sid].kind;
+  if (kind === "rest") return "rest";
+  if (kind !== "gym") return (kind === "run" ? state.runs : state.combat).some((x) => x.d === ds) ? "done" : ds > today ? "upcoming" : ds === today ? "not started" : "missed";
+  const items = getItems(sid).filter((i) => !i.opt), n = items.filter((i) => exDone(i, sid, ds)).length;
+  return ds > today ? "upcoming" : n && n >= Math.ceil(items.length * 0.8) ? "done" : n ? "partly done" : ds === today ? "not started" : "missed";
+}
+function exDone(it, sid, ds) { return !!state.done[doneKey(sid, it, ds)] || !!entryOn(slug(it.n), ds); }
+function viewMoment() {
+  const ds = dayDate(selected), today = ymd(new Date()), sid = getSid(selected), kind = SESSIONS[sid].kind;
+  if (kind === "rest") return "rest day";
+  if (ds > today) return "upcoming";
+  const st = dayStatus(selected);
+  if (st === "missed") return "missed";
+  if (kind === "gym" && ds === today && st !== "not started") {
+    const c = getItems(sid).filter((i) => !i.opt);
+    return c.every((i) => exDone(i, sid, ds)) ? "after" : "during";
+  }
+  return st === "not started" ? "before" : "after";
+}
+function runLine(r) {
+  const mx = effMaxHr();
+  return r.d.slice(5) + ": " + r.km + " km in " + fmtDur(r.sec) + ", " + fmtDur(r.sec / r.km) + " per km" +
+    (r.hr ? ", heart rate " + r.hr + (mx ? " (" + Math.round((r.hr / mx.bpm) * 100) + "% of max)" : "") : "") + (r.cad ? ", cadence " + r.cad : "") + (r.type ? ", " + RUN_TYPES[r.type].toLowerCase() : "");
+}
+function adviceText(t) {
+  const o = readAnswer(t);
+  if (!o) return cleanStr(t, 500);
+  return cleanStr([o.headline].concat((o.do || []).map((d) => d.what + ": " + d.how), o.watch || []).filter(Boolean).join(". "), 500);
+}
+function aiContext() {
+  syncGoal();
+  const tk = todayKey(), today = ymd(new Date()), wd = weekDays(), sid = getSid(selected), sg = insightSignals(), v = volumeFacts();
+  const inProg = new Set(), seen = new Set(), lifts = [];
+  DAY_KEYS.forEach((k) => getItems(getSid(k)).forEach((i) => inProg.add(i.n)));
+  const viewed = new Set(getItems(sid).map((i) => i.n));
+  const push = (i) => { if (!i.opt && !seen.has(i.n)) { seen.add(i.n); lifts.push(liftFact(i, inProg, viewed.has(i.n))); } };
+  getItems(sid).forEach(push);
+  DAY_KEYS.forEach((k) => getItems(getSid(k)).forEach(push));
+  const sets = {};
+  Object.keys(Object.assign({}, v.planned, v.hardSets)).forEach((pt) => {
+    const h = v.hardSets[pt] || [0, 0, 0, 0, 0, 0];
+    sets[pt] = { planned: v.planned[pt] || 0, last4Weeks: h.slice(1, 5), thisWeekSoFar: h[5] };
+  });
+  const cf = coachFacts();
+  const out = {
+    v: 2,
+    today: { date: today, weekday: FULL[tk] },
+    viewing: { day: FULL[selected], session: SESSIONS[sid].title, type: SESSIONS[sid].kind, moment: viewMoment() },
+    unit: uLbl(), note: String(state.goals || "").slice(0, 300), program: PROGRAMS[state.program].name, profile: profileForAI(),
+    week: DAY_KEYS.map((k) => {
+      const s = getSid(k), ds = wd[k].ds;
+      return {
+        day: FULL[k], date: ds, when: ds < today ? "past" : ds > today ? "upcoming" : "today", session: SESSIONS[s].title, type: SESSIONS[s].kind, status: dayStatus(k),
+        changedThisWeek: !!overlayId(k) || undefined,
+        exercises: getItems(s).filter((i) => !i.opt).map((i) => i.n + " | " + i.s + " | " + partOf(i.n) + (ds <= today && exDone(i, s, ds) ? " | done" : ""))
+      };
+    }),
+    lifts, setsPerWeek: sets,
+    load: { trainingDaysPerWeekLast6: cf.trainingDaysPerWeekLast6, weeksInARowWith2PlusDays: cf.consecutiveCompletedWeeksWith2PlusTrainingDays }
+  };
+  const others = Object.keys(state.history).filter((k) => !seen.has(state.history[k].n) && state.history[k].e.length && daysAgo(state.history[k].e[state.history[k].e.length - 1].d) <= 60)
+    .slice(0, 8).map((k) => state.history[k].n + ", " + sessionLine(state.history[k].e[state.history[k].e.length - 1]));
+  if (others.length) out.loggedButNotInProgram = others;
+  if (state.runs.length || (state.profile && state.profile.usualKm)) {
+    const rr = state.runs.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id));
+    const s = sg.running || {};
+    out.running = Object.assign({}, runContextFacts(), { paceTrend: s.paceChange, heartRateTrendBpm: s.avgHeartRateChangeBpm, recent: rr.slice(-8).map(runLine) });
+  }
+  if (state.combat.length) {
+    out.combat = Object.assign({}, sg.combat, { recent: state.combat.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-6).map((x) => x.d.slice(5) + ": " + sportName(x.sport) + " " + x.min + " min" + (x.hr ? ", heart rate " + x.hr : "")) });
+  }
+  if (sg.bodyWeight) out.bodyWeight = { latest: wt(sg.bodyWeight.latestKg), changePerWeek: (sg.bodyWeight.changeKgPerWeek > 0 ? "+" : "") + Math.round(toU(sg.bodyWeight.changeKgPerWeek) * 100) / 100 + " " + uLbl(), weighIns: sg.bodyWeight.weighIns };
+  const log = (state.adviceLog || []).filter((a) => a && a.d && daysAgo(a.d) <= 21);
+  if (log.length) out.previousAdvice = log.map((a) => ({ date: a.d, session: a.s, said: a.t }));
+  return out;
+}
+// What the coach looked at, for the person to check.
+function contextLines(p) {
+  const L = [];
+  p.lifts.filter((x) => x.inViewedSession && x.trend).forEach((x) => L.push(x.exercise + ": " + x.trend + (x.next ? ". Next " + x.next : "") + "."));
+  p.lifts.filter((x) => !x.inViewedSession && (x.trend === "stuck" || x.trend === "dropping")).slice(0, 4).forEach((x) => L.push(x.exercise + ": " + x.trend + "."));
+  if (p.running) L.push("Running: " + (p.running.weekSoFarKm || 0) + " of " + p.running.weeklyGoalKm + " km this week.");
+  if (p.combat) L.push("Combat: " + p.combat.minutesThisWeek + " min this week, " + p.combat.minutesLastWeek + " last week.");
+  if (p.bodyWeight) L.push("Body weight: " + p.bodyWeight.latest + ", " + p.bodyWeight.changePerWeek + " a week.");
+  if (p.previousAdvice) L.push("Its own advice from " + p.previousAdvice.map((a) => fmtDate(a.date)).join(", ") + ".");
+  if (p.note) L.push("Your note: " + p.note);
+  return L;
 }
 
-// Trends worked out in the app, so the AI explains and prioritises instead of guessing.
+/* ---------- Asking the AI and showing the answer ---------- */
+async function askServer(payload) {
+  try {
+    const s = await sb.auth.getSession();
+    const token = s.data && s.data.session ? s.data.session.access_token : "";
+    const res = await fetch("/api/insight", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(payload) });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data || !data.insight) return { error: (data && data.error) || "The AI works on your live site." };
+    return { text: data.insight };
+  } catch (e) { return { error: "Could not reach the server. Try again." }; }
+}
+function readAnswer(t) {
+  const s = String(t || "").trim();
+  if (s.charAt(0) !== "{") return null;
+  try { const o = JSON.parse(s); return o && typeof o.headline === "string" ? o : null; } catch (e) { return null; }
+}
+function answerHtml(t) {
+  const o = readAnswer(t);
+  if (!o) return `<p class="iout">${esc(t)}</p>`;
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  return `<div class="ans"><h3>${esc(o.headline)}</h3>` +
+    arr(o.points).map((p) => `<p class="apt"><b>${esc(p.title)}</b>${esc(p.text)}</p>`).join("") +
+    (arr(o.do).length ? `<ul>${arr(o.do).map((d) => `<li>${figure(d.what) ? thumb(d.what) : ""}<span><b>${esc(d.what)}</b><span>${esc(d.how)}</span></span></li>`).join("")}</ul>` : "") +
+    (o.watch ? `<p class="aw">${ico("info")}<span>${esc(o.watch)}</span></p>` : "") + (o.why ? `<p class="hd">${esc(o.why)}</p>` : "") + `</div>`;
+}
+const aiBusy = { coach: false, weekly: false };
+const aiMsgs = { coach: "", weekly: "" };
+async function getInsight() {
+  if (aiBusy.coach) return;
+  if (!sb || !user) { aiMsgs.coach = "Sign in to use the coach."; render(); return; }
+  const payload = Object.assign({ mode: "coach" }, aiContext()), title = SESSIONS[getSid(selected)].title;
+  aiBusy.coach = true; aiMsgs.coach = ""; render();
+  const r = await askServer(payload);
+  aiBusy.coach = false;
+  if (r.error) aiMsgs.coach = r.error;
+  else {
+    const d = ymd(new Date());
+    state.lastInsight = { at: d, session: title, items: [{ by: "", text: r.text }], basis: contextLines(payload), sig: progSig() };
+    state.adviceLog = (state.adviceLog || []).filter((a) => !(a.d === d && a.s === title)).concat({ d, s: title, t: adviceText(r.text) }).slice(-3);
+    save();
+  }
+  render();
+}
+async function getWeekly() {
+  if (aiBusy.weekly) return;
+  if (!sb || !user) { aiMsgs.weekly = "Sign in to get a weekly review."; render(); return; }
+  const payload = weeklyPayload();
+  aiBusy.weekly = true; aiMsgs.weekly = ""; render();
+  const r = await askServer(payload);
+  aiBusy.weekly = false;
+  if (r.error) aiMsgs.weekly = r.error;
+  else { state.weeklySummary = { w: weekKey(), text: r.text, basis: weeklyBasis(payload) }; save(); }
+  render();
+}
+function weeklyPayload() {
+  const v = volumeFacts(), m0 = new Date(weekKey() + "T00:00:00"), r2 = (x) => Math.round(x * 100) / 100;
+  const keys = [5, 4, 3, 2, 1, 0].map((i) => ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7 * i)));
+  const out = Object.assign({ mode: "weekly" }, aiContext());
+  delete out.viewing;
+  out.lifts.forEach((x) => { delete x.inViewedSession; if (Array.isArray(x.recent)) x.recent = x.recent.slice(-5); });
+  const days = DAY_KEYS.map((k) => ({ type: SESSIONS[getSid(k)].kind, status: dayStatus(k) })).filter((d) => d.type !== "rest");
+  out.review = {
+    weekStarting: weekKey(), dayOfWeek: DAY_KEYS.indexOf(todayKey()) + 1, weekFinished: todayKey() === "sun",
+    adherence: { planned: days.length, done: days.filter((d) => d.status === "done").length, partly: days.filter((d) => d.status === "partly done").length, missed: days.filter((d) => d.status === "missed").length },
+    balanceLast4Weeks: { pushSets: v.pushSets, pullSets: v.pullSets, quadSets: v.quads, hamstringAndGluteSets: v.hamsGlutes },
+    timesTrainedThisWeek: v.frequency,
+    setsLoggedOneByOne: v.logged, setsEstimatedFromPlan: v.estimated
+  };
+  if (state.runs.length) out.review.runningKmByWeek = keys.map((w) => r2(state.runs.filter((r) => r.w === w).reduce((t, r) => t + r.km, 0)));
+  if (state.combat.length) out.review.combatMinutesByWeek = keys.map((w) => state.combat.filter((c) => c.w === w).reduce((t, c) => t + c.min, 0));
+  return out;
+}
+function weeklyBasis(p) {
+  const L = [], r = p.review, a = r.adherence, b = r.balanceLast4Weeks;
+  L.push(a.done + " of " + a.planned + " sessions done" + (a.missed ? ", " + a.missed + " missed" : "") + ".");
+  const s = p.setsPerWeek;
+  if (Object.keys(s).length) L.push("Sets this week, against the plan: " + Object.keys(s).map((k) => k + " " + s[k].thisWeekSoFar + "/" + s[k].planned).join(", ") + ".");
+  if (b.pushSets || b.pullSets) L.push("Last 4 weeks: " + b.pushSets + " push sets, " + b.pullSets + " pull sets.");
+  return L.concat(contextLines(p));
+}
+function weeklyCard() {
+  const st = weekStats();
+  const ws = state.weeklySummary && state.weeklySummary.w === weekKey() ? state.weeklySummary : null;
+  const bodyLabel = st.bodyKgChange === null ? "body " + uLbl() : (st.bodyKgChange >= 0 ? "+" : "-") + fmtU(Math.abs(st.bodyKgChange)) + " " + uLbl();
+  return `<section class="hcard">` +
+    `<div class="wsum"><div class="t-gym"><b>${st.sessionsDone}</b><span>sessions</span></div><div class="t-run"><b>${fmtKm(st.runKm)}</b><span>km run</span></div>` +
+    `<div><b>${st.bodyKgLatest ? fmtU(st.bodyKgLatest) : "-"}</b><span>${bodyLabel}</span></div></div></section>` +
+    `<section class="hcard">` + (ws ? answerHtml(ws.text) : "") +
+    `<button type="button" class="${ws ? "btn2" : "btn"} gbtn" data-weekly="1"${aiBusy.weekly ? " disabled" : ""}>${aiBusy.weekly ? "Thinking..." : ws ? "Review again" : "Review my week"}</button>` +
+    (aiMsgs.weekly ? `<p class="hd" role="status">${esc(aiMsgs.weekly)}</p>` : "") +
+    (ws && ws.basis && ws.basis.length ? `<details class="fold"><summary>What it looked at</summary>${ws.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
+}
+function insightCard() {
+  const li = state.lastInsight, it = li && (li.items || (li.text ? [{ text: li.text }] : []))[0];
+  const now = SESSIONS[getSid(selected)].title, same = li && li.session === now && li.at === ymd(new Date());
+  return `<section class="hcard">` + (it ? `<p class="hd ah">${esc(li.session)}, ${fmtDate(li.at)}</p>` + answerHtml(it.text) : `<div class="ans"><h3>Ask about ${esc(now)}</h3><p class="hd">It reads your lifts, runs, combat and what it told you last time.</p></div>`) +
+    `<button type="button" class="${it ? "btn2" : "btn"} gbtn" data-insight="1"${aiBusy.coach ? " disabled" : ""}>${aiBusy.coach ? "Thinking..." : it ? (same ? "Ask again" : "Get advice for " + esc(now)) : "Get advice"}</button>` +
+    (aiMsgs.coach ? `<p class="hd" role="status">${esc(aiMsgs.coach)}</p>` : "") +
+    (li && li.basis && li.basis.length ? `<details class="fold"><summary>What it looked at</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
+}
+function coachPage() {
+  return insightCard() + aiEditView() + `<section class="hcard ctl2"><label for="goalsIn">Always remember</label><input id="goalsIn" type="text" maxlength="300" value="${esc(state.goals || "")}" placeholder="For example: upper chest first, no arm work" autocomplete="off"></section>`;
+}
+
 function insightSignals() {
   const r2 = (x) => Math.round(x * 100) / 100;
   const today = ymd(new Date());
@@ -2757,36 +2884,6 @@ function insightSignals() {
   const m0 = new Date(cur + "T00:00:00");
   const prev = ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7));
   const out = {};
-
-  const stalled = [], progressing = [], ready = [];
-  const ewk = weekNow(state.program);
-  const todaySlugs = new Set(getItems(getSid(selected)).map((i) => slug(i.n)));
-  const seenSlug = new Set(), progItems = [];
-  DAY_KEYS.forEach((k) => getItems(ewk[k]).filter((i) => !i.opt).forEach((i) => { const sg = slug(i.n); if (!seenSlug.has(sg)) { seenSlug.add(sg); progItems.push(i); } }));
-  progItems.forEach((it) => {
-    const h = state.history[slug(it.n)];
-    const seq = h ? h.e.filter((x) => x.kg > 0).map((x) => x.kg) : [];
-    if (seq.length < 2) return;
-    const last = seq[seq.length - 1];
-    let flat = 0;
-    for (let i = seq.length - 1; i >= 0 && seq[i] === last; i--) flat++;
-    if (flat >= 3) stalled.push({ exercise: it.n, sessionsAtThisWeight: flat, weightKg: last, inTodaysSession: todaySlugs.has(slug(it.n)) });
-    const base = seq[Math.max(0, seq.length - 4)];
-    if (last > base) progressing.push({ exercise: it.n, fromKg: base, toKg: last, over: Math.min(4, seq.length) + " sessions" });
-    if (hitTopTwice(it)) ready.push(it.n);
-  });
-  out.stalledLifts = stalled.slice(0, 6);
-  out.progressingLifts = progressing.slice(0, 6);
-  out.readyToAddWeight = ready.slice(0, 6);
-
-  const ew = weekNow(state.program);
-  const inProg = new Set();
-  DAY_KEYS.forEach((d) => getItems(ew[d]).forEach((it) => inProg.add(it.n)));
-  out.notTrainedRecently = Object.keys(state.history).map((k) => state.history[k])
-    .filter((h) => inProg.has(h.n) && h.e.length >= 2)
-    .map((h) => ({ exercise: h.n, daysSinceLast: dd(h.e[h.e.length - 1].d, today) }))
-    .filter((x) => x.daysSinceLast >= 14)
-    .sort((a, b) => b.daysSinceLast - a.daysSinceLast).slice(0, 5);
 
   let lastDate = "";
   const daysOf = (wk) => {
@@ -2939,186 +3036,12 @@ function coachFacts() {
     consecutiveCompletedWeeksWith2PlusTrainingDays: streak
   };
 }
-function coachPayload() {
-  const p = insightPayload();
-  p.mode = "coach";
-  p.viewingDay = FULL[selected];
-  const rp = runCoachPayload();
-  p.runStats = rp.runStats;
-  p.runContext = rp.runContext;
-  Object.assign(p, coachFacts());
-  // On a lifting, combat or rest day the coach gets only the run facts that change what to do today, so it writes about the session.
-  const vs = SESSIONS[getSid(selected)];
-  const runDay = !!vs && (vs.kind === "run" || !!(PROGRAMS[state.program].runWith && PROGRAMS[state.program].runWith[selected]));
-  p.sessionIsRun = runDay;
-  if (!runDay) {
-    delete p.runs; delete p.weeklyRunKm; delete p.runStats;
-    if (p.signals) delete p.signals.running;
-    const rc = p.runContext;
-    p.runContext = rc ? { weeklyGoalKm: rc.weeklyGoalKm, weekSoFarKm: rc.weekSoFarKm, lastWeekKm: rc.lastWeekKm, kmLeftToGoalThisWeek: rc.kmLeftToGoalThisWeek, upcomingProgramRunDays: rc.upcomingProgramRunDays } : undefined;
-  }
-  const ew = weekNow(state.program);
-  const inProg = new Set();
-  DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => inProg.add(i.n)));
-  if (p.signals && p.signals.stalledLifts) {
-    p.signals.stalledLifts.forEach((st) => {
-      st.bodyPart = partOf(st.exercise);
-      const o = swapOptionsFor(st.exercise, inProg);
-      if (o.length) st.swapOptions = o;
-    });
-  }
-  return p;
-}
-function coachBasis(p) {
-  const L = [];
-  L.push("Viewing " + (p.viewingDay || "") + ": " + p.session + ". Today is " + p.todayWeekday + ".");
-  if (p.tomorrow) L.push("Tomorrow: " + p.tomorrow.day + ", " + p.tomorrow.session + ".");
-  if (p.yesterday) {
-    const g = p.yesterday.logged || {}, bits = [];
-    if (g.exercisesLogged) bits.push((g.exercisesLogged === 1 ? "1 exercise" : g.exercisesLogged + " exercises") + " logged");
-    if (g.runKm) bits.push(g.runKm + " km run");
-    if (g.combatMinutes) bits.push(g.combatMinutes + " min combat");
-    L.push("Yesterday: " + p.yesterday.session + (bits.length ? " (" + bits.join(", ") + ")" : " (nothing logged)") + ".");
-  }
-  const sg = p.signals || {};
-  (sg.stalledLifts || []).forEach((x) => L.push("Stuck: " + x.exercise + " at " + x.weightKg + " kg for " + x.sessionsAtThisWeight + " sessions" + (x.swapOptions ? ". Swap options: " + x.swapOptions.join(", ") : "") + "."));
-  (sg.progressingLifts || []).slice(0, 3).forEach((x) => L.push("Progressing: " + x.exercise + " " + x.fromKg + " to " + x.toKg + " kg."));
-  const ps = p.plannedSetsPerWeekByBodyPart;
-  if (ps && Object.keys(ps).length) L.push("Planned sets per week: " + Object.keys(ps).map((k) => k + " " + ps[k]).join(", ") + ".");
-  if (typeof p.consecutiveCompletedWeeksWith2PlusTrainingDays === "number") L.push("Weeks in a row with 2 or more training days: " + p.consecutiveCompletedWeeksWith2PlusTrainingDays + ".");
-  return L.concat(runCoachBasis(p));
-}
 
 // Plain facts about one lift in the session being viewed, so the coach can say something useful even in the first weeks.
-function liftFacts(it, h) {
-  const d = entryDate();
-  const prior = h ? h.e.filter((x) => x.d < d) : [];
-  const out = { timesLoggedBefore: prior.length };
-  if (!prior.length) out.firstTimeLogged = true;
-  const e = h ? h.e.find((x) => x.d === d) : null;
-  if (!e) return out;
-  const pr = planRange(it.s);
-  const sets = (e.sets || []).filter((x) => x.reps);
-  out.loggedThisSession = { topKg: e.kg, sets: sets.map((x) => x.kg + "x" + x.reps) };
-  if (pr && sets.length) {
-    out.plannedSets = pr.sets; out.setsLogged = sets.length;
-    out.repsVsPlan = sets.every((x) => x.reps >= pr.hi) ? "every set reached the top of the rep range"
-      : sets.every((x) => x.reps >= pr.lo) ? "reps stayed inside the range"
-      : "some sets fell below the range";
-  }
-  if (prior.length) {
-    const last = prior[prior.length - 1];
-    out.lastSessionTopKg = last.kg;
-    out.changeFromLastSession = e.kg > last.kg ? "heavier" : e.kg < last.kg ? "lighter" : "same weight";
-  }
-  return out;
-}
 
-function insightPayload() {
-  syncGoal();
-  const prog = PROGRAMS[state.program];
-  const sid = getSid(selected);
-  const s = SESSIONS[sid];
-  const wk = weekKey();
-  const weekKm = state.runs.filter((r) => r.w === wk).reduce((t, r) => t + r.km, 0);
-  const exercises = getItems(sid).filter((i) => !i.opt).map((i) => {
-    const h = state.history[slug(i.n)];
-    return Object.assign({
-      exercise: i.n,
-      plan: i.s,
-      bodyPart: partOf(i.n),
-      doneOnThisDay: !!state.done[doneKey(sid, i)],
-      recentWeightsKg: h ? h.e.slice(-12).map(aiEntry) : []
-    }, liftFacts(i, h));
-  });
-  const runs = state.runs.slice(-12).map((r) => ({
-    date: r.d, km: r.km, minutes: Math.round((r.sec / 60) * 10) / 10,
-    time: fmtDur(r.sec),
-    pace: fmtDur(r.sec / r.km) + " per km",
-    avgHr: r.hr || undefined, avgCadence: r.cad || undefined, strideM: r.stride || undefined,
-    type: r.type ? RUN_TYPES[r.type] : undefined,
-    avgHrPercentOfMax: r.hr && effMaxHr() ? Math.round((r.hr / effMaxHr().bpm) * 100) : undefined
-  }));
-  const body = state.body.slice(-12).map((x) => ({ date: x.d, kg: x.kg }));
-  const inSession = new Set(getItems(sid).map((i) => slug(i.n)));
-  const lastDate = (k) => state.history[k].e[state.history[k].e.length - 1].d;
-  const others = Object.keys(state.history)
-    .filter((k) => !inSession.has(k) && state.history[k].e.length)
-    .sort((a, b) => (lastDate(a) < lastDate(b) ? 1 : lastDate(a) > lastDate(b) ? -1 : 0))
-    .slice(0, 12)
-    .map((k) => ({ exercise: state.history[k].n, recentWeightsKg: state.history[k].e.slice(-8).map(aiEntry) }));
-  const byWeek = {};
-  state.runs.forEach((r) => { byWeek[r.w] = (byWeek[r.w] || 0) + r.km; });
-  const weeklyKm = Object.keys(byWeek).sort().slice(-8).map((w) => ({ weekStarting: w, km: Math.round(byWeek[w] * 100) / 100 }));
-  return {
-    today: ymd(new Date()),
-    todayWeekday: FULL[todayKey()],
-    program: prog.name,
-    session: s.title,
-    sessionType: s.kind,
-    goals: String(state.goals || "").slice(0, 200),
-    profile: profileForAI(),
-    signals: insightSignals(),
-    units: unitW(),
-    weeklyRunGoalKm: GOAL_KM,
-    runKmThisWeek: Math.round(weekKm * 100) / 100,
-    exercises, otherExercisesLogged: others, runs, weeklyRunKm: weeklyKm, bodyWeights: body,
-    combatSessions: state.combat.slice(-8).map((x) => ({ date: x.d, sport: sportName(x.sport), minutes: x.min, avgHr: x.hr || undefined }))
-  };
-}
 
-async function askOne(token, provider, payload) {
-  const name = provider === "openai" ? "ChatGPT" : "Claude";
-  try {
-    const res = await fetch("/api/insight", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(Object.assign({}, payload, { provider }))
-    });
-    let data = null;
-    try { data = await res.json(); } catch (e) {}
-    if (!res.ok || !data || !data.insight) {
-      return { error: (data && data.error) || "Insights are not available here. They work on your live site." };
-    }
-    return { by: name + (data.model ? " (" + data.model + ")" : ""), text: data.insight };
-  } catch (e) {
-    return { error: name + ": could not reach the server." };
-  }
-}
 
-function insightItems(li) {
-  if (!li) return [];
-  return li.items || (li.text ? [{ by: "", text: li.text }] : []);
-}
 
-async function getInsight() {
-  const out = document.getElementById("insightOut");
-  const btn = document.querySelector("[data-insight]");
-  if (!sb || !user) { out.textContent = "Sign in to get insights. They use your account to keep usage fair."; return; }
-  out.textContent = "Thinking...";
-  if (btn) btn.disabled = true;
-  try {
-    const s = await sb.auth.getSession();
-    const token = s.data && s.data.session ? s.data.session.access_token : "";
-    const providers = ["openai"];
-    const payload = coachPayload();
-    const results = await Promise.all(providers.map((p) => askOne(token, p, payload)));
-    const good = results.filter((r) => r.text);
-    const errs = results.filter((r) => r.error).map((r) => r.error);
-    if (!good.length) {
-      out.textContent = errs[0] || "Insights are not available here. They work on your live site.";
-      if (btn) btn.disabled = false;
-      return;
-    }
-    state.lastInsight = { at: ymd(new Date()), session: SESSIONS[getSid(selected)].title, items: good, basis: coachBasis(payload), sig: progSig() };
-    save();
-    render();
-    if (errs.length) { const o2 = document.getElementById("insightOut"); if (o2) o2.textContent = errs.join(" "); }
-  } catch (e) {
-    out.textContent = "Could not reach the server. Try again.";
-    if (btn) btn.disabled = false;
-  }
-}
 
 // Plain facts about the runner's week. No targets and no plan: the coach decides those from the data.
 function runContextFacts() {
@@ -3154,67 +3077,11 @@ function runContextFacts() {
   if (last4.length) out.recentAveragePace = fmtDur(last4.reduce((t, r) => t + r.sec / r.km, 0) / last4.length) + " per km";
   return out;
 }
-function runCoachPayload() {
-  const p = insightPayload();
-  delete p.exercises; delete p.otherExercisesLogged; delete p.bodyWeights;
-  p.mode = "run";
-  const rr = state.runs.slice().sort((a, b) => a.id - b.id);
-  const monthly = {};
-  rr.forEach((r) => { const k = r.d.slice(0, 7); monthly[k] = (monthly[k] || 0) + r.km; });
-  let longest = null, fastest = null;
-  rr.forEach((r) => {
-    if (!longest || r.km > longest.km) longest = r;
-    if (r.km >= 3) { const pc = r.sec / r.km; if (!fastest || pc < fastest.p) fastest = { p: pc, r }; }
-  });
-  const cut = new Date(); cut.setDate(cut.getDate() - 28);
-  const recent = rr.filter((r) => r.d >= ymd(cut)).length;
-  p.runStats = {
-    totalRunsLogged: rr.length,
-    monthlyKm: Object.keys(monthly).sort().slice(-6).map((k) => ({ month: k, km: Math.round(monthly[k] * 10) / 10 })),
-    longestRun: longest ? { km: longest.km, date: longest.d } : undefined,
-    fastestPaceOn3kmPlus: fastest ? { pace: fmtDur(fastest.p) + " per km", km: fastest.r.km, date: fastest.r.d } : undefined,
-    runsPerWeekLast4Weeks: Math.round((recent / 4) * 10) / 10
-  };
-  p.runContext = runContextFacts();
-  return p;
-}
-function runCoachBasis(p) {
-  const L = [];
-  (p.runs || []).slice(-3).reverse().forEach((r) => {
-    L.push(fmtDate(r.date) + ": " + r.km + " km in " + r.time + ", " + r.pace +
-      (r.avgHr ? ", average heart rate " + r.avgHr + " bpm" + (r.avgHrPercentOfMax ? " (" + r.avgHrPercentOfMax + "% of max)" : "") : ", no heart rate logged") +
-      (r.type ? ", tagged " + String(r.type).toLowerCase() : ""));
-  });
-  const c = p.runContext || {}, pr = p.profile || {};
-  if (c.weeklyGoalKm) L.push("This week: " + c.weekSoFarKm + " of " + c.weeklyGoalKm + " km." + (typeof c.lastWeekKm === "number" ? " Last week: " + c.lastWeekKm + " km." : ""));
-  if (c.longestRunKm) L.push("Longest run logged: " + c.longestRunKm + " km.");
-  if (pr.maxHeartRateBpm) L.push("Max heart rate used: " + pr.maxHeartRateBpm + " bpm (" + pr.maxHeartRateSource + ").");
-  L.push(pr.exercisesTheyCannotDo ? "Exercises you can't do: " + pr.exercisesTheyCannotDo + "." : "Exercises you can't do: none set. Add them in Profile so the coach never suggests them.");
-  if (pr.usualWeeklyRunKm) L.push("You usually run " + pr.usualWeeklyRunKm + " km a week.");
-  if (pr.usualEasyRunKm) L.push("A normal easy run for you: " + pr.usualEasyRunKm + " km.");
-  if (pr.longRunStartsAtKm) L.push("A long run for you starts at: " + pr.longRunStartsAtKm + " km.");
-  if (c.upcomingProgramRunDays && c.upcomingProgramRunDays.length) L.push("Next run days in your program: " + c.upcomingProgramRunDays.map((d) => d.day).join(", ") + ".");
-  return L;
-}
 function progSig() {
   let h = 0;
   const t = state.program + "|" + DAY_KEYS.map((d) => { const sd = getSid(d); return sd + ":" + getItems(sd).map((i) => i.n + i.s).join(","); }).join("|");
   for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
   return String(h);
-}
-function insightCard() {
-  const li = state.lastInsight;
-  const stale = !!(li && li.sig && li.sig !== progSig());
-  return `<section class="hcard">` +
-    `<div class="ctl2"><label for="goalsIn">Note for the coach (optional)</label>` +
-    `<input id="goalsIn" type="text" maxlength="200" value="${esc(state.goals || "")}" placeholder="For example: sore left knee" autocomplete="off"></div>` +
-    `<button type="button" class="btn gbtn" data-insight="1">Get coach advice</button>` +
-    `<p class="iout" id="insightOut"></p>` +
-    (stale ? `<p class="hd">Your program changed. Get new advice.</p>` : "") +
-    (stale ? "" : insightItems(li).map((it) => `<p class="iout">${esc(it.text)}</p>`).join("")) +
-    (li && !stale ? `<p class="hd">${esc(li.session)}, ${fmtDate(li.at)}</p>` : "") +
-    (li && !stale && li.basis && li.basis.length ? `<details class="mt8"><summary>What the coach used</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") +
-    `</section>`;
 }
 
 /* ---------- Custom programs and sharing ---------- */
@@ -3432,8 +3299,23 @@ function deleteProgram(pid) {
   save(); render();
 }
 /* ---------- AI program editor ---------- */
+/* ---------- AI plan changes: one day, the rest of the week, or every week ---------- */
 let aiEdit = null;
-const AI_EDIT_CHIPS = ["Fix a stuck lift", "More upper chest", "Lighter legs before long runs", "Swap an exercise I dislike"];
+function newAiEdit(scope) { return { status: "idle", scope: scope || "day", request: "", changes: [], msg: "", summary: "", undo: null }; }
+// The day a "one day" change applies to: the open day, or today if that day is over.
+function aiDay() { return dayDate(selected) < ymd(new Date()) ? todayKey() : selected; }
+function editableDays(scope) {
+  if (scope === "program") return DAY_KEYS.slice();
+  if (scope === "day") return [aiDay()];
+  return DAY_KEYS.slice(DAY_KEYS.indexOf(todayKey()));
+}
+function dayUntouched(k) { const s = dayStatus(k); return s === "upcoming" || s === "not started" || s === "rest"; }
+function aiChips(scope) {
+  const c = state.adviceLog && state.adviceLog.length ? ["Use the coach's advice"] : [];
+  if (scope === "day") return c.concat("I only have 30 minutes", "I feel tired", "Make it harder");
+  if (scope === "rest") return c.concat("Fit in what I missed", "Lighter rest of the week", "Swap my days around");
+  return c.concat("Fix a stuck lift", "More upper chest", "Lighter legs before long runs");
+}
 
 function dateText(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
@@ -3495,155 +3377,144 @@ function aiNormPlan(p) {
   if (s1 < 1 || s2 > 8 || s2 < s1 || r1 < 1 || r2 > 60 || r2 < r1) return null;
   return t;
 }
-// Only changes that are safe to apply get through: gym days, real exercises, sane plans, capped size.
-function cleanAiChanges(raw) {
-  const list = raw && Array.isArray(raw.changes) ? raw.changes.slice(0, 20) : [];
-  const ew = weekNow(state.program);
+// Only changes that are safe to apply get through: allowed days, real exercises, sane plans, nothing already done.
+function cleanAiChanges(raw, scope) {
+  const list = raw && Array.isArray(raw.changes) ? raw.changes.slice(0, 24) : [];
+  const ew = weekNow(state.program), week = scope !== "program", days = editableDays(scope);
   const lib = {}, known = {};
   LIBRARY.forEach((n) => { lib[n.toLowerCase()] = n; });
   DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => { known[i.n.toLowerCase()] = i.n; }));
   const canon = (n) => { const k = String(n || "").trim().toLowerCase(); const r = lib[k] || known[k] || null; return r && !isAvoided(r) ? r : null; };
-  const dayOf = (v) => { const t = String(v || "").trim().toLowerCase(); return DAY_KEYS.find((k) => FULL[k].toLowerCase() === t || SHORT[k].toLowerCase() === t); };
-  const sim = {};
-  DAY_KEYS.forEach((k) => { const ss = SESSIONS[ew[k]]; sim[k] = ss && ss.kind === "gym" ? getItems(ew[k]).map((i) => i.n) : null; });
-  const out = [];
+  const dayOf = (v) => { const t = String(v || "").trim().toLowerCase(); return DAY_KEYS.find((k) => k === t || FULL[k].toLowerCase() === t || SHORT[k].toLowerCase() === t); };
+  const sim = {}, fixed = {}, wd = weekDays();
+  DAY_KEYS.forEach((k) => {
+    const ss = SESSIONS[ew[k]];
+    sim[k] = ss && ss.kind === "gym" ? getItems(ew[k]).map((i) => i.n) : null;
+    fixed[k] = new Set(week && sim[k] ? getItems(ew[k]).filter((i) => exDone(i, ew[k], wd[k].ds)).map((i) => i.n) : []);
+  });
+  const out = [], changedDay = {};
   list.forEach((c) => {
-    if (out.length >= 6) return;
-    if (!c || typeof c !== "object") return;
-    const day = dayOf(c.day);
-    if (!day || !sim[day]) return;
-    const op = String(c.op || "").toLowerCase();
-    const reason = cleanStr(c.reason, 120);
-    const has = (name) => sim[day].find((n) => n.toLowerCase() === String(name || "").trim().toLowerCase());
+    if (out.length >= 10 || !c || typeof c !== "object") return;
+    const day = dayOf(c.day), op = String(c.op || "").toLowerCase(), reason = cleanStr(c.reason, 120);
+    if (!day || days.indexOf(day) < 0) return;
+    if (op === "swap_days") {
+      const other = dayOf(c.withDay);
+      if (scope !== "rest" || !other || other === day || days.indexOf(other) < 0 || !dayUntouched(day) || !dayUntouched(other)) return;
+      const t = sim[day]; sim[day] = sim[other]; sim[other] = t;
+      out.push({ op, day, withDay: other, reason });
+      return;
+    }
+    if (op === "rest_day") {
+      if (!week || !dayUntouched(day) || dayStatus(day) === "rest" || changedDay[day]) return;
+      sim[day] = null;
+      out.push({ op, day, reason });
+      return;
+    }
+    if (!sim[day]) return;
+    const has = (name) => { const t = String(name || "").trim().toLowerCase(); return t && sim[day].find((n) => n.toLowerCase() === t); };
+    const free = (name) => name && !fixed[day].has(name);
     if (op === "add") {
-      const name = canon(c.exercise), plan = aiNormPlan(c.plan);
+      const name = canon(c.exercise || c.newExercise), plan = aiNormPlan(c.plan);
       if (!name || !plan || has(name) || sim[day].length >= 12) return;
       sim[day].push(name);
       out.push({ op, day, exercise: name, plan, reason });
     } else if (op === "remove") {
       const name = has(c.exercise);
-      if (!name || sim[day].length <= 2) return;
+      if (!free(name) || sim[day].length <= 2) return;
       sim[day].splice(sim[day].indexOf(name), 1);
       out.push({ op, day, exercise: name, reason });
     } else if (op === "replace") {
-      const rem = has(c.remove), add = canon(c.add), plan = aiNormPlan(c.plan);
-      if (!rem || !add || !plan || (has(add) && add !== rem)) return;
+      const rem = has(c.remove || c.exercise), add = canon(c.add || c.newExercise), plan = aiNormPlan(c.plan);
+      if (!free(rem) || !add || !plan || (has(add) && add !== rem)) return;
       sim[day][sim[day].indexOf(rem)] = add;
       out.push({ op, day, remove: rem, add, plan, reason });
     } else if (op === "plan") {
       const name = has(c.exercise), plan = aiNormPlan(c.plan);
-      if (!name || !plan) return;
+      if (!free(name) || !plan) return;
       out.push({ op, day, exercise: name, plan, reason });
-    }
+    } else return;
+    changedDay[day] = true;
   });
   return out;
 }
-function parseAiEdit(text) {
-  const t = String(text || "").trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
-  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+function parseAiEdit(text, scope) {
+  const t = String(text || ""), a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a < 0 || b <= a) return null;
   let o;
   try { o = JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
   if (!o || typeof o !== "object") return null;
-  return { summary: cleanStr(o.summary, 200), changes: cleanAiChanges(o) };
+  return { summary: cleanStr(o.summary, 240), changes: cleanAiChanges(o, scope), asked: Array.isArray(o.changes) ? o.changes.length : 0 };
 }
-function aiEditPayload(req) {
-  const c = coachPayload();
+function aiEditPayload(req, scope) {
   const byPart = {};
   LIBRARY.filter((n) => !isAvoided(n)).forEach((n) => { const k = partOf(n); (byPart[k] = byPart[k] || []).push(n); });
-  const sg = c.signals || {};
-  const ew = weekNow(state.program), names = new Set(), rw = {};
-  DAY_KEYS.forEach((k) => getItems(ew[k]).forEach((i) => names.add(i.n)));
-  names.forEach((n) => { const h = state.history[slug(n)]; if (!h) return; const w = h.e.filter((x) => x.kg > 0).slice(-4).map((x) => x.kg); if (w.length) rw[n] = w; });
-  return {
-    mode: "edit",
-    request: req || "Improve my program based on my data.",
-    goals: c.goals, profile: c.profile, program: c.program, units: c.units,
-    week: c.week.map((d) => ({ day: d.day, session: d.session, type: d.type, isToday: d.isToday, isTomorrow: d.isTomorrow, exercises: d.exercises })),
-    plannedSetsPerWeekByBodyPart: c.plannedSetsPerWeekByBodyPart,
-    recentWeightsKg: rw,
-    combat: sg.combat, combatSessions: c.combatSessions,
-    signals: { stalledLifts: sg.stalledLifts, progressingLifts: sg.progressingLifts, readyToAddWeight: sg.readyToAddWeight, notTrainedRecently: sg.notTrainedRecently },
-    trainingDaysPerWeekLast6: c.trainingDaysPerWeekLast6,
-    consecutiveCompletedWeeksWith2PlusTrainingDays: c.consecutiveCompletedWeeksWith2PlusTrainingDays,
-    runContext: c.runContext ? { weeklyGoalKm: c.runContext.weeklyGoalKm, upcomingProgramRunDays: c.runContext.upcomingProgramRunDays } : undefined,
-    library: byPart
-  };
+  return Object.assign({ mode: "edit", request: req || "Improve my plan based on my data.", scope, editableDays: editableDays(scope).map((k) => FULL[k]) }, aiContext(), { library: byPart });
 }
-async function aiSuggest() {
-  const a = aiEdit;
-  if (!a || a.status === "loading") return;
+async function aiSuggest(ask) {
+  const a = aiEdit || (aiEdit = newAiEdit());
+  if (a.status === "loading") return;
   const inp = document.getElementById("aiReq");
-  a.request = cleanStr(inp ? inp.value : "", 200);
-  const msg = document.getElementById("aiMsg");
-  if (!sb || !user) { msg.textContent = "Sign in to use this. It uses your account to keep usage fair."; return; }
-  a.status = "loading"; a.changes = []; a.summary = ""; a.undo = null;
-  msg.textContent = "Thinking...";
-  const btn = document.querySelector("[data-aisuggest]");
-  if (btn) btn.disabled = true;
-  const fail = (t) => { a.status = "idle"; a.msg = t; render(); };
-  try {
-    const s = await sb.auth.getSession();
-    const token = s.data && s.data.session ? s.data.session.access_token : "";
-    const res = await fetch("/api/insight", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify(aiEditPayload(a.request))
-    });
-    let data = null;
-    try { data = await res.json(); } catch (e) {}
-    if (!res.ok || !data || !data.insight) { fail((data && data.error) || "This works on your live site."); return; }
-    const parsed = parseAiEdit(data.insight);
-    if (!parsed) { fail("The AI reply could not be read. Try again."); return; }
-    a.summary = parsed.summary;
-    a.changes = parsed.changes;
-    a.status = "preview";
-    a.msg = parsed.changes.length ? "" : (parsed.summary || "The AI did not suggest any changes.");
-    render();
-  } catch (e) {
-    fail("Could not reach the server. Try again.");
+  a.request = cleanStr(ask || (inp ? inp.value : ""), 300);
+  a.changes = []; a.summary = ""; a.undo = null;
+  if (!sb || !user) { a.status = "idle"; a.msg = "Sign in to use this."; render(); return; }
+  const scope = a.scope, day = aiDay();
+  a.status = "loading"; a.msg = ""; a.day = day; render();
+  const r = await askServer(aiEditPayload(a.request, scope));
+  if (aiEdit !== a) return;
+  a.status = "idle";
+  if (r.error) a.msg = r.error;
+  else {
+    const p = scope === "day" && aiDay() !== day ? null : parseAiEdit(r.text, scope);
+    if (!p) a.msg = "The AI reply could not be read. Try again.";
+    else if (p.changes.length) { a.status = "preview"; a.summary = p.summary; a.changes = p.changes; }
+    else a.msg = p.asked ? "The AI suggested changes that do not fit your plan. Try asking another way." : p.summary || "No changes needed.";
   }
+  render();
 }
 function aiChangeText(c) {
-  const d = FULL[c.day];
-  if (c.op === "add") return d + ": add " + c.exercise + ", " + c.plan;
-  if (c.op === "remove") return d + ": remove " + c.exercise;
-  if (c.op === "replace") return d + ": replace " + c.remove + " with " + c.add + ", " + c.plan;
-  return d + ": change " + c.exercise + " to " + c.plan;
-}
-function aiScopeNote() {
-  const sc = (aiEdit && aiEdit.scope) || "week";
-  if (sc === "week") return "Only this week changes. Next week goes back to your program, so it is good for a light week or a one-off swap. Undo is available.";
-  return isCustom(state.program)
-    ? "Changes go into this program for every week, and you can undo them."
-    : "This is a built-in program, so your changes are saved as a new custom copy for every week. The original stays as it is.";
+  if (c.op === "add") return ["Add " + c.exercise, c.plan];
+  if (c.op === "remove") return ["Remove " + c.exercise, ""];
+  if (c.op === "replace") return [c.remove === c.add ? c.add : c.remove + " to " + c.add, c.plan];
+  if (c.op === "swap_days") return ["Swap " + FULL[c.day] + " and " + FULL[c.withDay], ""];
+  if (c.op === "rest_day") return ["Make it a rest day", ""];
+  return [c.exercise, c.plan];
 }
 function aiEditView() {
-  const a = aiEdit || { status: "idle", changes: [], request: "", msg: "", summary: "", undo: null };
-  const prog = PROGRAMS[state.program];
-  const note = aiScopeNote();
-  let h = `<section class="hcard"><h3 class="hn">${esc(prog.name)}</h3>` +
-    `<p class="hd">${note} Nothing changes until you tap Apply. Each suggestion uses one daily credit.</p>` +
-    `<div class="chips">${AI_EDIT_CHIPS.map((t) => `<button type="button" class="chip" data-aichip="${esc(t)}">${esc(t)}</button>`).join("")}</div>` +
-    `<div class="ctl2 mt12"><label for="aiReq">What do you want changed?</label>` +
-    `<input id="aiReq" type="text" maxlength="200" value="${esc(a.request || "")}" placeholder="For example: swap incline press, add more upper chest" autocomplete="off"></div>` +
-    `<div class="ctl2"><label for="aiScope">Apply changes to</label><select id="aiScope"><option value="week"${(a.scope || "week") === "week" ? " selected" : ""}>This week only, resets next week</option><option value="program"${a.scope === "program" ? " selected" : ""}>${isCustom(state.program) ? "This program, every week" : "A new custom program, every week"}</option></select><p class="hint" id="aiScopeNote">${esc(note)}</p></div>` +
-    `<button type="button" class="btn gbtn" data-aisuggest="1"${a.status === "loading" ? " disabled" : ""}>Suggest changes</button>` +
-    `<p class="iout" id="aiMsg">${esc(a.msg || "")}</p>`;
-  if (a.status === "preview" && a.changes.length) {
-    h += `<p class="hd">${esc(a.summary || "")}</p><div class="chips">` +
-      a.changes.map((c, i) => `<label class="chip multi"><input type="checkbox" data-aichg="${i}" checked><span>${esc(aiChangeText(c))}${c.reason ? `<small class="alt">${esc(c.reason)}</small>` : ""}</span></label>`).join("") +
-      `</div><button type="button" class="btn gbtn mt8" data-aiapply="1">Apply selected</button>`;
+  const a = aiEdit || (aiEdit = newAiEdit()), busy = a.status === "loading";
+  const d = aiDay(), dl = d === todayKey() ? "Today" : FULL[d];
+  const seg = [["day", dl], ["rest", "Rest of week"], ["program", "Every week"]];
+  let h = `<section class="hcard aie"><h3>Change my plan</h3>` +
+    `<div class="sides" role="group" aria-label="What to change">${seg.map(([k, l]) => `<button type="button" data-aiscope="${k}" aria-pressed="${a.scope === k}"${busy ? " disabled" : ""}>${l}</button>`).join("")}</div>` +
+    `<div class="pf">${aiChips(a.scope).map((t) => `<button type="button" data-aichip="${esc(t)}"${busy ? " disabled" : ""}>${esc(t)}</button>`).join("")}</div>` +
+    `<div class="air"><input id="aiReq" type="text" maxlength="300" value="${esc(a.request || "")}" placeholder="Or tell it what you want" aria-label="What do you want changed?" autocomplete="off" enterkeyhint="send">` +
+    `<button type="button" class="btn" data-aisuggest="1"${busy ? " disabled" : ""}>${busy ? "..." : "Ask"}</button></div>` +
+    (busy ? `<p class="hd" role="status">Working on it...</p>` : a.msg ? `<p class="hd" role="status">${esc(a.msg)}</p>` : "");
+  if (a.status === "preview") {
+    let last = "";
+    h += `<p class="ais">${esc(a.summary)}</p><div class="aic">` + a.changes.map((c, i) => {
+      const t = aiChangeText(c), head = a.scope !== "day" && c.day !== last && c.op !== "swap_days" ? `<h4>${FULL[c.day]}</h4>` : "";
+      last = c.op === "swap_days" ? "" : c.day;
+      return head + `<label><input type="checkbox" data-aichg="${i}" checked><span><b>${esc(t[0])}</b>${c.reason ? `<small>${esc(c.reason)}</small>` : ""}</span>${t[1] ? `<em>${esc(t[1])}</em>` : ""}</label>`;
+    }).join("") + `</div><button type="button" class="btn gbtn" data-aiapply="1">Apply</button><p class="hd">${a.scope === "program" ? (isCustom(state.program) ? "Changes this program every week." : "Saves a new copy of your program. The original stays.") : "Your program goes back to normal next week."}</p>`;
   }
-  if (a.status === "done" && a.undo) h += `<button type="button" class="btn2 gbtn" data-aiundo="1">Undo these changes</button>`;
+  if (a.status === "done" && a.undo) h += `<div class="inl2"><button type="button" class="btn" data-aisee="1">See the plan</button><button type="button" class="btn2" data-aiundo="1">Undo</button></div>`;
   return h + `</section>`;
+}
+// Swap two days, or turn one into rest, for this week only.
+function applyDayOp(c) {
+  const grab = (k) => ({ base: baseOf(getSid(k)), items: getItems(getSid(k)).map((i) => Object.assign({}, i)) });
+  const put = (k, x) => { dropDayOverlay(k); const id = makeDayOverlay(k, x.base); state.custom.sessions[id] = x.items; SESSIONS[id] = Object.assign({}, SESSIONS[x.base], { items: x.items }); };
+  if (c.op === "rest_day") { put(c.day, { base: "rest", items: [] }); return; }
+  const a = grab(c.day), b = grab(c.withDay);
+  put(c.day, b); put(c.withDay, a);
 }
 function aiApply() {
   const a = aiEdit;
   if (!a || a.status !== "preview") return;
-  const picks = Array.prototype.map.call(document.querySelectorAll("[data-aichg]:checked"), (e) => a.changes[Number(e.dataset.aichg)]).filter(Boolean);
-  const msg = document.getElementById("aiMsg");
-  if (!picks.length) { msg.textContent = "Tick at least one change."; return; }
+  const chosen = Array.prototype.map.call(document.querySelectorAll("[data-aichg]:checked"), (e) => a.changes[Number(e.dataset.aichg)]).filter(Boolean);
+  const picks = cleanAiChanges({ changes: chosen }, a.scope); // check again, in case something was unticked or logged since
+  if (!picks.length) { a.msg = chosen.length ? "Those changes no longer fit your plan. Ask again." : "Tick at least one change."; if (chosen.length) { a.status = "idle"; a.changes = []; } render(); return; }
+  a.first = picks[0].day;
   const applyOp = (arr, c) => {
     const find = (n) => arr.findIndex((it) => it.n === n);
     if (c.op === "add" || c.op === "replace") noteSide(c.op === "add" ? c.exercise : c.add);
@@ -3654,7 +3525,7 @@ function aiApply() {
     return arr;
   };
   let undo;
-  if ((a.scope || "week") === "week") {
+  if (a.scope !== "program") {
     const prog = state.program;
     const wk0 = state.custom.wk && state.custom.wk.w === weekKey() ? state.custom.wk : null;
     const snapD = JSON.parse(JSON.stringify((wk0 && wk0.d && wk0.d[prog]) || {}));
@@ -3662,14 +3533,15 @@ function aiApply() {
     Object.keys(snapD).forEach((d) => { const id = snapD[d]; snapItems[id] = JSON.parse(JSON.stringify(state.custom.sessions[id] || [])); snapT[id] = wk0.t[id]; });
     undo = { kind: "week", pid: prog, d: snapD, items: snapItems, t: snapT };
     picks.forEach((c) => {
+      if (c.op === "swap_days" || c.op === "rest_day") { applyDayOp(c); return; }
       const sid = overlayId(c.day) || makeDayOverlay(c.day);
       state.custom.sessions[sid] = applyOp(getItems(sid).slice(), c);
     });
     ovNew = false;
     syncWeekOverlay();
     a.status = "done"; a.undo = undo; a.changes = [];
-    a.msg = "Done. " + picks.length + " change" + (picks.length === 1 ? "" : "s") + " applied to this week only. Next week goes back to your program.";
-    save(); render(); window.scrollTo(0, 0);
+    a.msg = "Done. " + picks.length + " change" + (picks.length === 1 ? "" : "s") + " applied" + (a.scope === "day" ? " for " + (a.first === todayKey() ? "today" : FULL[a.first]) : " for this week") + ".";
+    save(); render();
     return;
   }
   if (isCustom(state.program)) {
@@ -3681,7 +3553,7 @@ function aiApply() {
     });
     undo = { kind: "edit", pid: state.program, snap };
   } else {
-    if (state.customPrograms.length >= MAX_CUSTOM) { msg.textContent = "You can keep up to " + MAX_CUSTOM + " custom and shared programs. Delete one first."; return; }
+    if (state.customPrograms.length >= MAX_CUSTOM) { a.msg = "You can keep up to " + MAX_CUSTOM + " custom and shared programs. Delete one first."; render(); return; }
     const prev = state.program;
     const c0 = copyProgram(prev, true);
     const id = newId();
@@ -4551,11 +4423,10 @@ function render() {
   if (!pview && incomingData) pview = "import";
   if (pview === "create") { $app.innerHTML = page("Create a program", createView()); return; }
   if (pview === "share") { $app.innerHTML = page("Share", shareView()); return; }
-  if (pview === "aiedit") { $app.innerHTML = page("AI editor", aiEditView()); return; }
   if (pview === "import") { $app.innerHTML = topbar() + importView(); return; }
   if (pview === "profile") { $app.innerHTML = topbar() + profileView(); return; }
   if (pview === "plan" || pview === "recs") { $app.innerHTML = planPage(); return; }
-  if (pview === "coach") { $app.innerHTML = page("AI coach", insightCard()); return; }
+  if (pview === "coach") { $app.innerHTML = page("AI coach", coachPage()); return; }
   if (pview === "weekly") { $app.innerHTML = page("This week", weeklyCard()); return; }
   if (pview === "addpast") { $app.innerHTML = page("Add a past entry", addEntryCard()); return; }
   if (pview === "hist") { const h = histPage(); if (h) { $app.innerHTML = h; return; } pview = ""; }
@@ -4608,9 +4479,12 @@ $app.addEventListener("click", (e) => {
   const rp = e.target.closest("[data-resetprog]");
   if (rp) { resetProgramStep(rp.dataset.resetprog); return; }
   const pf = e.target.closest("[data-profile]");
-  if (e.target.closest("[data-aiedit]")) { aiEdit = { status: "idle", request: "", changes: [], msg: "", summary: "", undo: null }; pview = "aiedit"; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-aiedit]")) { aiEdit = newAiEdit("program"); pview = "coach"; render(); const x = document.querySelector(".aie"); if (x) x.scrollIntoView(); return; }
+  const ais = e.target.closest("[data-aiscope]");
+  if (ais && aiEdit) { const q = document.getElementById("aiReq"); aiEdit = Object.assign(newAiEdit(ais.dataset.aiscope), { request: q ? q.value : "" }); render(); return; }
+  if (e.target.closest("[data-aisee]")) { if (aiEdit && aiEdit.first) selected = aiEdit.first; aiEdit = null; pview = ""; tab = "program"; render(); window.scrollTo(0, 0); return; }
   const aic = e.target.closest("[data-aichip]");
-  if (aic) { const ai = document.getElementById("aiReq"); if (ai) { ai.value = aic.dataset.aichip; ai.focus(); } return; }
+  if (aic) { aiSuggest(aic.dataset.aichip); return; }
   if (e.target.closest("[data-aisuggest]")) { aiSuggest(); return; }
   if (e.target.closest("[data-aiapply]")) { aiApply(); return; }
   if (e.target.closest("[data-aiundo]")) { aiUndo(); return; }
@@ -4768,7 +4642,7 @@ $app.addEventListener("change", (e) => {
     else if (hint) hint.textContent = "";
     return;
   }
-  if (e.target.id === "goalsIn") { state.goals = e.target.value.trim().slice(0, 200); save(); return; }
+  if (e.target.id === "goalsIn") { state.goals = e.target.value.trim().slice(0, 300); save(); return; }
   if (e.target.id === "varSel") {
     state.program = e.target.value;
     customIdx = -1; editing = false;
@@ -4776,7 +4650,6 @@ $app.addEventListener("change", (e) => {
   }
   if (e.target.id === "bodyDay") { state.bodyDay = e.target.value; save(); render(); return; }
   if (e.target.id === "editScope") { editScope = e.target.value === "program" ? "program" : "week"; customIdx = -1; render(); return; }
-  if (e.target.id === "aiScope") { if (aiEdit) aiEdit.scope = e.target.value === "program" ? "program" : "week"; const n2 = document.getElementById("aiScopeNote"); if (n2) n2.textContent = aiScopeNote(); return; }
   if (e.target.id === "sessCat") { sessCatSel = { key: state.program + "|" + selected, cat: e.target.value }; render(); return; }
   if (e.target.id === "sessSel") {
     if (!e.target.value) return;
@@ -5198,6 +5071,7 @@ async function doSignOut() {
 }
 
 $app.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id === "aiReq") { e.preventDefault(); aiSuggest(); return; }
   if (e.key === "Enter" && e.target.id === "aPass") doAuth("signin");
   if (e.key === "Enter" && e.target.id === "nPass") doSetPass();
 });
