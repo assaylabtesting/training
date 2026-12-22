@@ -670,6 +670,10 @@ h3{font-size:17px;margin:20px 0 4px}
 .rmain input{font-size:18px;text-align:center}
 .rf .more[open]{display:grid;gap:10px}
 .again{margin-top:8px}
+.ready{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink)}
+.ready svg{flex:none;width:15px;height:15px;color:var(--muted)}
+.sci{margin:4px 4px 0}
+.sci a{color:var(--ink);text-underline-offset:2px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1684,13 +1688,20 @@ function combatDoneCard(x) {
     `<div class="dmeta"><span>${esc(sportName(x.sport))}, logged ${fmtDate(x.d)}</span><button type="button" data-delcombat="${x.id}">Delete</button></div></div>`;
 }
 
+// How far they can go on this day without a sudden jump.
+function readyLine(ds) {
+  const today = ymd(new Date()), l = ds >= today ? runLoad() : null;
+  if (!l) return "";
+  const left = Math.round((l.week - l.done) * 10) / 10, up = left >= 3 ? Math.min(l.run, left) : 0;
+  return `<p class="ready">${ico("info")}<span>${up ? `Up to ${fmtKm(up)} km fits your recent runs. This week, about ${fmtKm(l.week)} km.` : `You have done ${fmtKm(l.done)} km. About ${fmtKm(l.week)} km is enough for this week.`}</span></p>`;
+}
 const RUN_HINT = "Pace fills in by itself.";
 // The kind of run the plan asks for on the open day, so it is already set when the run is logged.
 function plannedRunType(label) {
   const t = (label || SESSIONS[getSid(selected)].title).toLowerCase();
   return /interval|tempo|fartlek|hill|threshold|speed/.test(t) ? "tempo" : /long/.test(t) ? "long" : /easy|recovery/.test(t) ? "easy" : "";
 }
-function runSummary(type, d) { return (type ? RUN_TYPES[type] : "Type not set") + ", " + (d === ymd(new Date()) ? "today" : fmtDate(d)) + ". Heart rate and more"; }
+function runSummary(type, d) { return (type ? RUN_TYPES[type] : "Type not set") + ", " + (d === ymd(new Date()) ? "today" : fmtDate(d)) + ". Heart rate, cadence, stride"; }
 // Once the day has an entry, the form folds away.
 function logForm(logged, title, form) { return logged ? `<details class="fold again"><summary>${title}</summary>${form}</details>` : form; }
 function runLog(label) {
@@ -1708,7 +1719,7 @@ function runLog(label) {
     `<input id="rH" data-rf="time" type="text" inputmode="numeric" placeholder="h" aria-label="Hours" autocomplete="off">` +
     `<input id="rM" data-rf="time" type="text" inputmode="numeric" placeholder="min" aria-label="Minutes" autocomplete="off">` +
     `<input id="rS" data-rf="time" type="text" inputmode="numeric" placeholder="sec" aria-label="Seconds" autocomplete="off"></div></div></div>` +
-    `<p class="hint" id="runHint">${RUN_HINT}</p>` +
+    readyLine(dsel) + `<p class="hint" id="runHint">${RUN_HINT}</p>` +
     `<button type="button" class="btn" data-runsave="1">Save run</button>` +
     `<details class="more"><summary><span id="runSum">${runSummary(plannedRunType(label), entryDate())}</span></summary><div class="r3">` +
     `<label>Date${dateField("rDate", entryDate())}</label>` +
@@ -1735,6 +1746,45 @@ function runTrend(g) {
   if (a.every((x) => x.hr) && b.every((x) => x.hr)) o.hr = Math.round(avg(a.map((x) => x.hr)) - avg(b.map((x) => x.hr)));
   return o;
 }
+/* How much running the last weeks support.
+   One run: about 10 percent past the longest run of the last 30 days.
+   One week: about 10 percent past the best of the last four weeks, or back in steps when the last two were far below it. */
+function runLoad(asOf) {
+  const today = asOf || ymd(new Date()), t0 = new Date(today + "T00:00:00"), r1 = (x) => Math.round(x * 10) / 10;
+  const back = (n) => ymd(new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - n)), cur = wkOf(today), m0 = new Date(cur + "T00:00:00");
+  const past = state.runs.filter((r) => r.d < today), max = (a) => a.reduce((m, r) => Math.max(m, r.km), 0);
+  const wks = [4, 3, 2, 1].map((i) => ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7 * i)));
+  const km = wks.map((w) => past.filter((r) => r.w === w).reduce((t, r) => t + r.km, 0)), n = wks.map((w) => past.filter((r) => r.w === w).length);
+  const done = state.runs.filter((r) => r.w === cur && r.d <= today).reduce((t, r) => t + r.km, 0);
+  if (!past.length) return null;
+  const long30 = max(past.filter((r) => r.d >= back(30))), ever = max(past);
+  // one unusually long run, such as a race, is not yet a habit
+  const r30 = past.filter((r) => r.d >= back(30)).map((r) => r.km).sort((a, b) => b - a), cap = r30.length > 2 ? Math.min(r30[0] * 1.1, r30[1] * 1.5) : long30 * 1.1;
+  const run = Math.max(3, Math.floor((long30 ? cap : ever * 0.6) * 10) / 10);
+  const best = Math.max.apply(null, km), two = (km[2] + km[3]) / 2, steps = best > 0 && two < best * 0.6;
+  const first = past.reduce((m, r) => (r.d < m ? r.d : m), past[0].d), few = first > wks[2];
+  let week = best ? Math.max(steps ? best * 0.8 : best * 1.1, km[3] * 1.1) : run * 1.5;
+  if (few && state.profile && state.profile.usualKm) week = Math.max(week, Number(state.profile.usualKm) || 0);
+  week = Math.max(Math.round(week * 2) / 2, run);
+  const plan = [], ew = weekNow(state.program), prog = PROGRAMS[state.program], wd = weekDays();
+  if (cur === weekKey()) DAY_KEYS.forEach((k) => {
+    const ss = SESSIONS[ew[k]], t = ss && ss.kind === "run" ? ss.title : (prog.runWith && prog.runWith[k]) || "", m = t.match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*k(?:m)?\b/i);
+    if (m && wd[k].ds >= today && !state.runs.some((r) => r.d === wd[k].ds)) plan.push({ day: FULL[k], lo: Number(m[1]), hi: Number(m[2] || m[1]) });
+  });
+  const lo = plan.reduce((t, p) => t + p.lo, done), hi = plan.reduce((t, p) => t + p.hi, done);
+  return { km: km.map(r1), n, long30: r1(long30), run, week, steps, done: r1(done), plan, lo: r1(lo), hi: r1(hi), over: plan.length > 0 && lo > week * 1.1 };
+}
+function runLoadForAI() {
+  const l = runLoad();
+  if (!l) return undefined;
+  return {
+    kmInLast4FinishedWeeks: l.km, runsInLast4FinishedWeeks: l.n, longestRunLast30DaysKm: l.long30 || "no run in 30 days",
+    longestRunTheyAreReadyForKm: l.run, weekTheyAreReadyForKm: l.week, whyThatWeek: l.steps ? "the last two weeks were far below their best recent week, so build back in steps" : "about 10 percent above their best recent week",
+    doneThisWeekKm: l.done, doneAndPlannedKm: l.plan.length ? (l.lo === l.hi ? l.lo : l.lo + " to " + l.hi) : undefined,
+    plannedRunsLongerThanReady: l.plan.filter((p) => p.hi > l.run).map((p) => p.day + ", planned " + (p.lo === p.hi ? p.lo : p.lo + " to " + p.hi) + " km"),
+    verdict: l.over ? "the plan for this week is a sudden jump" : l.plan.some((p) => p.lo > l.run) ? "the week is fine but one planned run is a sudden jump" : "the plan fits what they are used to"
+  };
+}
 let runSel = null;
 function runsCard() {
   const runs = sortedRuns();
@@ -1760,6 +1810,7 @@ function runsCard() {
     (many ? `<span class="sides" role="group" aria-label="Kind of run">${have.concat("").map((x) => `<button type="button" data-runsel="${x}" aria-pressed="${g === x}">${x === "easy" ? "Easy" : x === "hard" ? "Hard" : "All"}</button>`).join("")}</span>` : "") + `</div>` +
     `<p class="hd">Latest: ${fmtKm(last.km)} km on ${fmtDate(last.d)}</p>` +
     (shown.length > 1 ? chart(pts, "run", fmtDur, { invert: true }) + stats : `<p class="hint">Log another ${g ? g + " " : ""}run to see your pace graph.</p>`) +
+    (() => { const l = runLoad(); return l ? `<p class="hd">Your recent runs support about ${fmtKm(l.week)} km this week, with no run over ${fmtKm(l.run)} km.</p>` : ""; })() +
     `<p class="hd">Weekly distance, goal ${GOAL_KM} km</p>${wrows}` +
     `<details${pendingDel && pendingDel.indexOf("r|") === 0 ? " open" : ""}><summary>All runs (${runs.length})</summary>${all}</details></section>`;
 }
@@ -2627,6 +2678,14 @@ function effMaxHr() {
 
 
 // Hard sets per body part for the last six weeks, oldest first, plus what is planned.
+// Muscles that help in a lift without being its main target.
+function helpers(name, part) {
+  if (part === "chest") return /press|dip|push-up/i.test(name) ? ["shoulders", "arms"] : [];
+  if (part === "back") return /back extension/i.test(name) ? ["hamstrings and glutes"] : /shrug|straight-arm/i.test(name) ? [] : ["arms"];
+  if (part === "shoulders") return /press|push-up/i.test(name) ? ["arms"] : [];
+  if (part === "quads") return /squat|leg press|lunge|step-up/i.test(name) && !/spanish/i.test(name) ? ["hamstrings and glutes"] : [];
+  return [];
+}
 function volumeFacts() {
   const ew = weekNow(state.program), m0 = new Date(weekKey() + "T00:00:00"), weekKeys = [];
   for (let i = 5; i >= 0; i--) weekKeys.push(ymd(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() - 7 * i)));
@@ -2636,6 +2695,7 @@ function volumeFacts() {
   const PARTS = ["chest", "back", "shoulders", "arms", "quads", "hamstrings and glutes", "calves", "core"];
   const vol = {}; PARTS.forEach((pt) => { vol[pt] = weekKeys.map(() => 0); });
   const freq = {}; PARTS.forEach((pt) => { freq[pt] = {}; });
+  const half = {}; PARTS.forEach((pt) => { half[pt] = 0; });
   let loggedSets = 0, estimatedSets = 0, pushSets = 0, pullSets = 0;
   const PULL = new Set(["Biceps curl", "Hammer curl", "Rear delt fly", "Face pull"]);
   const PUSH = new Set(["Triceps pushdown", "Overhead triceps extension"]);
@@ -2648,13 +2708,14 @@ function volumeFacts() {
     const n = lg.length || planSets[name] || 0;
     if (!n) return;
     if (lg.length) loggedSets += n; else estimatedSets += n;
+    if (wi >= 1 && wi <= 4) helpers(name, part).forEach((pt) => { half[pt] += n / 2; });
     if (vol[part]) {
       vol[part][wi] += n;
       if (wi === 5 && n >= 2) freq[part][e.d] = true;
     }
     if (wi >= 2) {
-      if (part === "back" || PULL.has(name)) pullSets += n;
-      else if (part === "chest" || PUSH.has(name) || part === "shoulders") pushSets += n;
+      if ((part === "back" && !/back extension|shrug/i.test(name)) || PULL.has(name)) pullSets += n;
+      else if (part === "chest" || PUSH.has(name) || (part === "shoulders" && !/lateral raise/i.test(name))) pushSets += n;
       if (part === "quads") quads4 += n;
       if (part === "hamstrings and glutes") hg4 += n;
     }
@@ -2665,7 +2726,7 @@ function volumeFacts() {
   PARTS.forEach((pt) => { const n = Object.keys(freq[pt]).length; if (n) frequencyThisWeek[pt] = n; });
 
   const planned = coachFacts().plannedSetsPerWeekByBodyPart;
-  return { hardSets, frequency: frequencyThisWeek, pushSets, pullSets, quads: quads4, hamsGlutes: hg4, logged: loggedSets, estimated: estimatedSets, planned };
+  return { hardSets, frequency: frequencyThisWeek, pushSets, pullSets, quads: quads4, hamsGlutes: hg4, logged: loggedSets, estimated: estimatedSets, planned, half };
 }
 /* ---------- What the AI is told ----------
    One summary for every AI feature, already worked out and in the person's own unit,
@@ -2740,6 +2801,23 @@ function sessionLine(x) {
   const w = (q) => (q.kg > 0 ? fmtU(q.kg) : "bodyweight ");
   return m + ": " + (one ? w(s[0]) + "x" + s.map((q) => q.reps).join(",") : s.map((q) => w(q) + "x" + q.reps).join(", "));
 }
+function liftDetail(name, es) {
+  const rs = es.filter(hasReps), o = {};
+  if (rs.length < 2) return o;
+  const z = rs[rs.length - 1], bw = /pull-up|chin-up|dip/i.test(name) && !/assisted|bench dip/i.test(name) && state.body.length ? state.body[state.body.length - 1].kg : 0;
+  // estimated strength: weight and reps in one number, with body weight on top for pull-ups and dips
+  const est = (x) => x.sets.filter((s) => s.reps && s.reps <= 15 && (s.kg || 0) + bw > 0).reduce((m, s) => Math.max(m, ((s.kg || 0) + bw) * (1 + s.reps / 30)), 0);
+  const a = est(rs[0]), b = est(z);
+  if (rs.length >= 3 && a && b) { const p = Math.round((b / a - 1) * 100); o.estimatedStrength = (p > 0 ? "+" : "") + p + " percent since " + rs[0].d.slice(5); }
+  let same = 0;
+  for (let i = es.length - 1; i >= 0 && Math.abs((es[i].kg || 0) - (z.kg || 0)) < 0.05; i--) same++;
+  if (same > 1) o.sessionsInARowAtThisWeight = same;
+  const top = rs.reduce((m, x) => (est(x) > est(m) * 1.001 ? x : m), rs[0]);
+  if (top !== z && est(top) > est(z) * 1.001) o.bestSession = sessionLine(top);
+  const r = z.sets.filter((s) => s.reps && Math.abs((s.kg || 0) - (z.kg || 0)) < 0.05).map((s) => s.reps);
+  if (r.length >= 2) o.lastSets = r.every((x) => x === r[0]) ? "same reps in every set" : r[r.length - 1] <= r[0] - 3 ? "reps fell a lot from first to last set" : "normal drop between sets";
+  return o;
+}
 function liftFact(it, inProg, viewed) {
   const es = liftSessions(state.history[slug(it.n)]);
   const o = { exercise: it.n, plan: it.s, bodyPart: partOf(it.n), inViewedSession: viewed || undefined };
@@ -2750,6 +2828,7 @@ function liftFact(it, inProg, viewed) {
   o.recent = es.slice(viewed ? -8 : -5).map(sessionLine);
   o.trend = liftTrend(es);
   if (t) o.next = t.text;
+  Object.assign(o, liftDetail(it.n, es));
   if (o.trend === "stuck" || o.trend === "dropping") { const sw = swapOptionsFor(it.n, inProg); if (sw.length) o.swaps = sw; }
   return o;
 }
@@ -2776,7 +2855,7 @@ function viewMoment() {
 function runLine(r) {
   const mx = effMaxHr();
   return r.d.slice(5) + ": " + r.km + " km in " + fmtDur(r.sec) + ", " + fmtDur(r.sec / r.km) + " per km" +
-    (r.hr ? ", heart rate " + r.hr + (mx ? " (" + Math.round((r.hr / mx.bpm) * 100) + "% of max)" : "") : "") + (r.cad ? ", cadence " + r.cad : "") + (r.type ? ", " + RUN_TYPES[r.type].toLowerCase() : "");
+    (r.hr ? ", heart rate " + r.hr + (mx ? " (" + Math.round((r.hr / mx.bpm) * 100) + "% of max)" : "") : "") + (r.cad ? ", cadence " + r.cad : "") + (r.stride ? ", stride " + r.stride + " m" : "") + (r.type ? ", " + RUN_TYPES[r.type].toLowerCase() : "");
 }
 function adviceText(t) {
   const o = readAnswer(t);
@@ -2795,9 +2874,21 @@ function aiContext() {
   const sets = {};
   Object.keys(Object.assign({}, v.planned, v.hardSets)).forEach((pt) => {
     const h = v.hardSets[pt] || [0, 0, 0, 0, 0, 0];
-    sets[pt] = { planned: v.planned[pt] || 0, last4Weeks: h.slice(1, 5), thisWeekSoFar: h[5] };
+    const l4 = h.slice(1, 5), avg = Math.round(((l4[0] + l4[1] + l4[2] + l4[3] + (v.half[pt] || 0)) / 4) * 10) / 10, small = /arms|calves|core/.test(pt);
+    sets[pt] = { planned: v.planned[pt] || 0, last4Weeks: l4, thisWeekSoFar: h[5], averageWithHelperSets: avg, level: avg < (small ? 3 : 5) ? "low" : avg < (small ? 6 : 9) ? "moderate" : avg <= 20 ? "enough" : "high" };
   });
-  const cf = coachFacts();
+  const cf = coachFacts(), viewDs = wd[selected].ds > today ? wd[selected].ds : today;
+  const days = {}, lastBy = {}, gap = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 864e5);
+  const add = (d, k, x) => { if (d <= today && daysAgo(d) <= 7) { days[d] = days[d] || {}; days[d][k] = (days[d][k] || 0) + x; } };
+  Object.keys(state.history).forEach((k) => state.history[k].e.forEach((e) => {
+    const pt = partOf(state.history[k].n), n = (e.sets || []).filter((x) => x.reps).length || 1;
+    add(e.d, pt + " sets", n);
+    if (e.d < viewDs && (!lastBy[pt] || e.d > lastBy[pt])) lastBy[pt] = e.d;
+  }));
+  state.runs.forEach((r) => add(r.d, "km run" + (runGroup(r) ? ", " + runGroup(r) : ""), r.km));
+  state.combat.forEach((c) => add(c.d, "min " + sportName(c.sport), c.min));
+  const rest = {};
+  getItems(sid).forEach((i) => { const pt = partOf(i.n); if (!i.opt && lastBy[pt]) rest[pt] = gap(lastBy[pt], viewDs); });
   const out = {
     v: 2,
     today: { date: today, weekday: FULL[tk] },
@@ -2811,6 +2902,8 @@ function aiContext() {
         exercises: getItems(s).filter((i) => !i.opt).map((i) => i.n + " | " + i.s + " | " + partOf(i.n) + (ds <= today && exDone(i, s, ds) ? " | done" : ""))
       };
     }),
+    last7Days: Object.keys(days).sort().map((d) => d.slice(5) + ": " + Object.keys(days[d]).map((k) => Math.round(days[d][k] * 10) / 10 + " " + k).join(", ")),
+    daysSinceBodyPartTrained: Object.keys(rest).length ? rest : undefined,
     lifts, setsPerWeek: sets,
     load: { trainingDaysPerWeekLast6: cf.trainingDaysPerWeekLast6, weeksInARowWith2PlusDays: cf.consecutiveCompletedWeeksWith2PlusTrainingDays }
   };
@@ -2820,7 +2913,7 @@ function aiContext() {
   if (state.runs.length || (state.profile && state.profile.usualKm)) {
     const rr = state.runs.slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id));
     const say = (g) => { const t = runTrend(g); return !t.runs ? undefined : t.sec === undefined ? "only " + t.runs + " logged, too few to compare" : (Math.abs(t.sec) < 1 ? "no change" : Math.abs(t.sec) + " seconds per km " + (t.sec < 0 ? "faster" : "slower")) + (t.hr !== undefined ? ", heart rate " + (t.hr > 0 ? "+" : "") + t.hr + " bpm" : ""); };
-    out.running = Object.assign({}, runContextFacts(), { paceTrendEasyRuns: say("easy"), paceTrendHardRuns: say("hard"), recent: rr.slice(-8).map(runLine) });
+    out.running = Object.assign({}, runContextFacts(), { paceTrendEasyRuns: say("easy"), paceTrendHardRuns: say("hard"), readiness: runLoadForAI(), recent: rr.slice(-8).map(runLine) });
   }
   if (state.combat.length) {
     out.combat = Object.assign({}, sg.combat, { recent: state.combat.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-6).map((x) => x.d.slice(5) + ": " + sportName(x.sport) + " " + x.min + " min" + (x.hr ? ", heart rate " + x.hr : "")) });
@@ -2835,6 +2928,7 @@ function contextLines(p) {
   const L = [];
   p.lifts.filter((x) => x.inViewedSession && x.trend).forEach((x) => L.push(x.exercise + ": " + x.trend + (x.next ? ". Next " + x.next : "") + "."));
   p.lifts.filter((x) => !x.inViewedSession && (x.trend === "stuck" || x.trend === "dropping")).slice(0, 4).forEach((x) => L.push(x.exercise + ": " + x.trend + "."));
+  if (p.running && p.running.readiness) { const r = p.running.readiness; L.push("Runs: " + r.kmInLast4FinishedWeeks.join(", ") + " km in the last 4 weeks. Ready for about " + r.weekTheyAreReadyForKm + " km a week and " + r.longestRunTheyAreReadyForKm + " km in one run."); }
   if (p.running) L.push("Running: " + (p.running.weekSoFarKm || 0) + " of " + p.running.weeklyGoalKm + " km this week.");
   if (p.combat) L.push("Combat: " + p.combat.minutesThisWeek + " min this week, " + p.combat.minutesLastWeek + " last week.");
   if (p.bodyWeight) L.push("Body weight: " + p.bodyWeight.latest + ", " + p.bodyWeight.changePerWeek + " a week.");
@@ -2947,8 +3041,17 @@ function insightCard() {
     (aiMsgs.coach ? `<p class="hd" role="status">${esc(aiMsgs.coach)}</p>` : "") +
     (li && li.basis && li.basis.length ? `<details class="fold"><summary>What it looked at</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
 }
+const SCIENCE = [
+  ["One long jump is the risk", "In 5,205 runners, injuries rose when a single run went more than 10 percent past the longest run of the last 30 days.", "https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110", "BJSM 2025"],
+  ["About 10 sets per muscle a week", "The 2026 American College of Sports Medicine guidance for muscle growth, with every big muscle trained twice a week.", "https://acsm.org/resistance-training-guidelines-update-2026/", "ACSM 2026"],
+  ["Finish sets close to your limit", "Muscle grows more when sets end near failure. Strength depends on it much less.", "https://rke.abertay.ac.uk/en/publications/exploring-the-dose-response-relationship-between-estimated-resist/", "Robinson 2024"],
+  ["Running does not cancel lifting", "Doing both did not hold back muscle or maximum strength across 43 studies.", "https://pubmed.ncbi.nlm.nih.gov/34757594/", "Schumann 2022"]
+];
+function scienceFold() {
+  return `<details class="fold sci"><summary>The science behind it</summary>${SCIENCE.map((x) => `<p class="apt"><b>${x[0]}</b>${x[1]} <a href="${x[2]}" target="_blank" rel="noopener">${x[3]}</a></p>`).join("")}<p class="hd">Weekly run limits and lighter weeks are coaching judgement, built on your own log.</p></details>`;
+}
 function coachPage() {
-  return insightCard() + aiEditView() + `<section class="hcard ctl2"><label for="goalsIn">Always remember</label><input id="goalsIn" type="text" maxlength="300" value="${esc(state.goals || "")}" placeholder="For example: upper chest first, no arm work" autocomplete="off"></section>`;
+  return insightCard() + aiEditView() + `<section class="hcard ctl2"><label for="goalsIn">Always remember</label><input id="goalsIn" type="text" maxlength="300" value="${esc(state.goals || "")}" placeholder="For example: upper chest first, no arm work" autocomplete="off"></section>` + scienceFold();
 }
 
 function insightSignals() {
