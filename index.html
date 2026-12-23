@@ -727,6 +727,24 @@ h3{font-size:17px;margin:20px 0 4px}
 @media (prefers-reduced-motion:no-preference){.iarr{animation:iarr 1.4s ease-in-out infinite}@keyframes iarr{50%{transform:translateY(7px)}}}
 .fs.tm button{font-size:16.5px}
 .fw input[data-fsecin]{color:var(--ink)}
+/* Rest day: next session. Any day: add a run or a combat session */
+.nx{display:flex;align-items:center;gap:14px;width:100%;margin:14px 0 0;padding:10px 14px 10px 10px;border:0;border-radius:16px;background:var(--surface);color:var(--ink);text-align:left}
+.nx .th{background:var(--bg)}
+.nx .th svg{width:18px;height:18px}
+.nx .en small{margin:0 0 1px}
+.nx .nd{flex:none;font-size:13px;color:var(--muted)}
+.also{display:flex;align-items:center;gap:8px;margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.also span{flex:1;font-size:13px;color:var(--muted)}
+.also button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px 0 11px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font-size:13px;font-weight:500}
+.also button svg{width:14px;height:14px}
+.also button[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.also + .runlog{padding-top:4px}
+.stale{margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--ink)}
+/* Easier to hit */
+.av::after{content:"";position:absolute;inset:-8px}
+.pg .tb{min-height:44px;padding:0 2px;justify-content:flex-end}
+.ready.top{margin:2px 0 16px;color:var(--muted)}
+.srow select{-webkit-appearance:none;appearance:none;padding-right:22px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 0 center;background-size:15px;text-align:right;text-align-last:right}
 </style>
 </head>
 <body>
@@ -1757,7 +1775,7 @@ function plannedRunType(label) {
 function runSummary(type, d) { return (type ? RUN_TYPES[type] : "Type not set") + ", " + (d === ymd(new Date()) ? "today" : fmtDate(d)) + ". Heart rate, cadence, stride"; }
 // Once the day has an entry, the form folds away.
 function logForm(logged, title, form) { return logged ? `<details class="fold again"><summary>${title}</summary>${form}</details>` : form; }
-function runLog(label) {
+function runLog(label, bare) {
   runAuto.km = runAuto.time = runAuto.pace = runAuto.stride = false;
   const wk = weekKey();
   const mine = state.runs.filter((r) => r.w === wk).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.id - a.id));
@@ -1772,7 +1790,7 @@ function runLog(label) {
     `<input id="rH" data-rf="time" type="text" inputmode="numeric" placeholder="h" aria-label="Hours" autocomplete="off">` +
     `<input id="rM" data-rf="time" type="text" inputmode="numeric" placeholder="min" aria-label="Minutes" autocomplete="off">` +
     `<input id="rS" data-rf="time" type="text" inputmode="numeric" placeholder="sec" aria-label="Seconds" autocomplete="off"></div></div></div>` +
-    readyLine(dsel) + `<p class="hint" id="runHint">${RUN_HINT}</p>` +
+    (bare ? "" : readyLine(dsel)) + `<p class="hint" id="runHint">${RUN_HINT}</p>` +
     `<button type="button" class="btn" data-runsave="1">Save run</button>` +
     `<details class="more"><summary><span id="runSum">${runSummary(plannedRunType(label), entryDate())}</span></summary><div class="r3">` +
     `<label>Date${dateField("rDate", entryDate())}</label>` +
@@ -2215,13 +2233,13 @@ function combatCard() {
 function weekStats() {
   const wk = weekKey();
   const sessions = new Set();
-  Object.keys(state.done).forEach((k) => { if (wkOf(k.slice(0, 10)) === wk) sessions.add(k.split("|")[0] + "|" + k.split("|")[1]); });
+  Object.keys(state.done).forEach((k) => { if (wkOf(k.slice(0, 10)) === wk) sessions.add(k.slice(0, 10)); });
   const wr = state.runs.filter((r) => r.w === wk);
   let logged = 0;
-  Object.keys(state.history).forEach((k) => state.history[k].e.forEach((x) => { if (wkOf(x.d) === wk) logged++; }));
+  Object.keys(state.history).forEach((k) => state.history[k].e.forEach((x) => { if (wkOf(x.d) === wk) { logged++; sessions.add(x.d); } }));
   const bw = state.body.slice(-2);
   return {
-    sessionsDone: sessions.size + state.combat.filter((x) => x.w === wk).length,
+    sessionsDone: sessions.size + new Set(wr.map((r) => r.d)).size + state.combat.filter((x) => x.w === wk).length,
     combatMinutes: state.combat.filter((x) => x.w === wk).reduce((t, x) => t + x.min, 0),
     runKm: Math.round(wr.reduce((t, r) => t + r.km, 0) * 100) / 100,
     runs: wr.length,
@@ -2348,7 +2366,7 @@ function chart(pts, cls, fmt, opt) {
   const avg = ys.reduce((t, v) => t + v, 0) / ys.length;
   let y0 = lo, y1 = hi;
   if (y1 === y0) { y0 -= 1; y1 += 1; } else { const pad = (y1 - y0) * 0.22; y0 -= pad; y1 += pad; }
-  const ticks = hi === lo ? [hi] : opt.whole && hi - lo < 4 ? Array.from({ length: hi - lo + 1 }, (_, i) => hi - i) : [hi, lo + (hi - lo) * 2 / 3, lo + (hi - lo) / 3, lo];
+  const ticks = hi === lo ? [hi] : opt.whole && hi - lo < 4 ? Array.from({ length: hi - lo + 1 }, (_, i) => hi - i) : [hi, (hi + lo) / 2, lo];
   const labW = Math.max.apply(null, ticks.concat([avg]).map((v) => String(f(v)).length));
   const W = 320, H = 160, L = Math.max(40, Math.round(12 + labW * 6.3)), R = 14, T = 18, B = 26;
   const ts = pts.map((p) => new Date(p.d + "T00:00:00").getTime());
@@ -2689,6 +2707,12 @@ function overlayId(day) {
   return id && SESSIONS[id] ? id : null;
 }
 function baseOf(sid) { const wk = state.custom.wk; return (wk && wk.t && wk.t[sid]) || sid; }
+// A rest day that was given exercises is a workout: it gets ticks, counts for the week and the coach sees it.
+function overlaySession(base, items) {
+  const s = Object.assign({}, base, { items });
+  if (base.kind === "rest" && items && items.length) { s.kind = "gym"; s.title = "Workout"; s.note = ""; s.tip = ""; }
+  return s;
+}
 function syncWeekOverlay() {
   const c = state.custom;
   if (!c.sessions || typeof c.sessions !== "object") c.sessions = {};
@@ -2706,7 +2730,7 @@ function syncWeekOverlay() {
         Object.keys(c.wk.d || {}).forEach((pid) => Object.keys(c.wk.d[pid]).forEach((d) => { if (c.wk.d[pid][d] === id) delete c.wk.d[pid][d]; }));
         delete c.wk.t[id]; delete c.sessions[id]; delete SESSIONS[id]; changed = true; return;
       }
-      SESSIONS[id] = Object.assign({}, base, { items: c.sessions[id] || base.items });
+      SESSIONS[id] = overlaySession(base, c.sessions[id] || base.items);
     });
   }
   if (changed) save();
@@ -2731,7 +2755,7 @@ function makeDayOverlay(day, baseSid) {
   const id = "w:" + p + "~" + day + "~" + base;
   const items = getItems(base).map((it) => Object.assign({}, it));
   c.sessions[id] = items; c.wk.t[id] = base; c.wk.d[p][day] = id;
-  SESSIONS[id] = Object.assign({}, SESSIONS[base], { items });
+  SESSIONS[id] = overlaySession(SESSIONS[base], items);
   const ds = dayDate(day), pre = ds + "|" + base + "|";
   Object.keys(state.done).forEach((k) => { if (k.indexOf(pre) === 0) state.done[ds + "|" + id + "|" + k.slice(pre.length)] = true; });
   ovNew = true;
@@ -3034,7 +3058,7 @@ function aiContext() {
   }
   if (sg.bodyWeight) out.bodyWeight = { latest: wt(sg.bodyWeight.latestKg), changePerWeek: (sg.bodyWeight.changeKgPerWeek > 0 ? "+" : "") + Math.round(toU(sg.bodyWeight.changeKgPerWeek) * 100) / 100 + " " + uLbl(), weighIns: sg.bodyWeight.weighIns };
   const log = (state.adviceLog || []).filter((a) => a && a.d && daysAgo(a.d) <= 21);
-  if (log.length) out.previousAdvice = log.map((a) => ({ date: a.d, session: a.s, said: a.t }));
+  if (log.length) { const sig = progSig(); out.previousAdvice = log.map((a) => Object.assign({ date: a.d, session: a.s, said: a.t }, a.p && a.p !== sig ? { planChangedSince: true } : {})); }
   return out;
 }
 // What the coach looked at, for the person to check.
@@ -3084,7 +3108,7 @@ const aiBusy = { coach: false, weekly: false };
 const aiMsgs = { coach: "", weekly: "" };
 // The coach and the weekly review share one memory of what was said.
 function logAdvice(d, title, text) {
-  state.adviceLog = (state.adviceLog || []).filter((a) => !(a.s === title && (a.d === d || title === "Weekly review"))).concat({ d, s: title, t: adviceText(text) }).slice(-4);
+  state.adviceLog = (state.adviceLog || []).filter((a) => !(a.s === title && (a.d === d || title === "Weekly review"))).concat({ d, s: title, t: adviceText(text), p: progSig() }).slice(-4);
 }
 async function getInsight() {
   if (aiBusy.coach) return;
@@ -3112,7 +3136,7 @@ async function getWeekly() {
   const r = await askServer(payload);
   aiBusy.weekly = false;
   if (r.error) aiMsgs.weekly = r.error;
-  else { state.weeklySummary = { w: weekKey(), text: r.text, basis: weeklyBasis(payload) }; logAdvice(ymd(new Date()), "Weekly review", r.text); save(); }
+  else { state.weeklySummary = { w: weekKey(), text: r.text, basis: weeklyBasis(payload), sig: progSig() }; logAdvice(ymd(new Date()), "Weekly review", r.text); save(); }
   render();
 }
 function weeklyPayload() {
@@ -3148,15 +3172,16 @@ function weeklyCard() {
   return `<section class="hcard">` +
     `<div class="wsum"><div class="t-gym"><b>${st.sessionsDone}</b><span>sessions</span></div><div class="t-run"><b>${fmtKm(st.runKm)}</b><span>km run</span></div>` +
     `<div><b>${st.bodyKgLatest ? fmtU(st.bodyKgLatest) : "-"}</b><span>${bodyLabel}</span></div></div></section>` +
-    `<section class="hcard">` + (ws ? answerHtml(ws.text) : "") +
+    `<section class="hcard">` + (ws ? (ws.sig && ws.sig !== progSig() ? STALE : "") + answerHtml(ws.text) : "") +
     `<button type="button" class="${ws ? "btn2" : "btn"} gbtn" data-weekly="1"${aiBusy.weekly ? " disabled" : ""}>${aiBusy.weekly ? "Thinking..." : ws ? "Review again" : "Review my week"}</button>` +
     (aiMsgs.weekly ? `<p class="hd" role="status">${esc(aiMsgs.weekly)}</p>` : "") +
     (ws && ws.basis && ws.basis.length ? `<details class="fold"><summary>What it looked at</summary>${ws.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
 }
+const STALE = `<p class="stale">Your plan changed after this was written. Ask again for advice that fits it.</p>`;
 function insightCard() {
   const li = state.lastInsight, it = li && (li.items || (li.text ? [{ text: li.text }] : []))[0];
   const now = SESSIONS[getSid(selected)].title, same = li && li.session === now && li.at === ymd(new Date());
-  return `<section class="hcard">` + (it ? `<p class="hd ah">${esc(li.session)}, ${fmtDate(li.at)}</p>` + answerHtml(it.text) : `<div class="ans"><h3>Ask about ${esc(now)}</h3><p class="hd">It reads your lifts, runs, combat and what it told you last time.</p></div>`) +
+  return `<section class="hcard">` + (it ? `<p class="hd ah">${esc(li.session)}, ${fmtDate(li.at)}</p>` + (li.sig && li.sig !== progSig() ? STALE : "") + answerHtml(it.text) : `<div class="ans"><h3>Ask about ${esc(now)}</h3><p class="hd">It reads your lifts, runs, combat and what it told you last time.</p></div>`) +
     `<button type="button" class="${it ? "btn2" : "btn"} gbtn" data-insight="1"${aiBusy.coach ? " disabled" : ""}>${aiBusy.coach ? "Thinking..." : it ? (same ? "Ask again" : "Get advice for " + esc(now)) : "Get advice"}</button>` +
     (aiMsgs.coach ? `<p class="hd" role="status">${esc(aiMsgs.coach)}</p>` : "") +
     (li && li.basis && li.basis.length ? `<details class="fold"><summary>What it looked at</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
@@ -3604,6 +3629,7 @@ function editableDays(scope) {
 function dayUntouched(k) { const s = dayStatus(k); return s === "upcoming" || s === "not started" || s === "rest"; }
 function aiChips(scope) {
   const c = state.adviceLog && state.adviceLog.length ? ["Use the coach's advice"] : [];
+  if (scope === "day" && SESSIONS[getSid(aiDay())].kind === "rest") return c.concat("Add a short workout", "Add core work");
   if (scope === "day") return c.concat("I only have 30 minutes", "I feel tired", "Make it harder");
   if (scope === "rest") return c.concat("Fit in what I missed", "Lighter rest of the week", "Swap my days around");
   return c.concat("Fix a stuck lift", "More upper chest", "Lighter legs before long runs");
@@ -3681,7 +3707,7 @@ function cleanAiChanges(raw, scope) {
   const sim = {}, fixed = {}, wd = weekDays();
   DAY_KEYS.forEach((k) => {
     const ss = SESSIONS[ew[k]];
-    sim[k] = ss && ss.kind === "gym" ? getItems(ew[k]).map((i) => i.n) : null;
+    sim[k] = ss && ss.kind === "gym" ? getItems(ew[k]).map((i) => i.n) : ss && ss.kind === "rest" && week ? [] : null;
     fixed[k] = new Set(week && sim[k] ? getItems(ew[k]).filter((i) => exDone(i, ew[k], wd[k].ds)).map((i) => i.n) : []);
   });
   const out = [], changedDay = {};
@@ -3712,7 +3738,7 @@ function cleanAiChanges(raw, scope) {
       out.push({ op, day, exercise: name, plan, reason });
     } else if (op === "remove") {
       const name = has(c.exercise);
-      if (!free(name) || sim[day].length <= 2) return;
+      if (!free(name) || sim[day].length <= 2 || SESSIONS[ew[day]].kind !== "gym") return;
       sim[day].splice(sim[day].indexOf(name), 1);
       out.push({ op, day, exercise: name, reason });
     } else if (op === "replace") {
@@ -3797,7 +3823,7 @@ function aiEditView() {
 // Swap two days, or turn one into rest, for this week only.
 function applyDayOp(c) {
   const grab = (k) => ({ base: baseOf(getSid(k)), items: getItems(getSid(k)).map((i) => Object.assign({}, i)) });
-  const put = (k, x) => { dropDayOverlay(k); const id = makeDayOverlay(k, x.base); state.custom.sessions[id] = x.items; SESSIONS[id] = Object.assign({}, SESSIONS[x.base], { items: x.items }); };
+  const put = (k, x) => { dropDayOverlay(k); const id = makeDayOverlay(k, x.base); state.custom.sessions[id] = x.items; SESSIONS[id] = overlaySession(SESSIONS[x.base], x.items); };
   if (c.op === "rest_day") { put(c.day, { base: "rest", items: [] }); return; }
   const a = grab(c.day), b = grab(c.withDay);
   put(c.day, b); put(c.withDay, a);
@@ -4659,7 +4685,8 @@ function historyTiles() {
     tiles.push(tile("combat", sportName(z.sport), String(z.min), "min", spark(cs.map((c) => c.min)), KIND_ICON.combat));
   }
   const inProg = new Set();
-  DAY_KEYS.forEach((k) => getItems(getSid(k)).forEach((i) => inProg.add(slug(i.n))));
+  const bwk = effectiveWeek(state.program);
+  DAY_KEYS.forEach((k) => [getSid(k), bwk[k]].forEach((sd) => getItems(sd).forEach((i) => inProg.add(slug(i.n)))));
   const keys = Object.keys(state.history).filter((k) => state.history[k].e.length).sort((a, b) => {
     const x = state.history[a], y = state.history[b], la = x.e[x.e.length - 1].d, lb = y.e[y.e.length - 1].d;
     return la < lb ? 1 : la > lb ? -1 : x.n.localeCompare(y.n);
@@ -4732,6 +4759,22 @@ function dayHead(s, sid, c, prog) {
     (more.length && s.kind !== "rest" ? `<button type="button" class="tb" data-noteopen="1" aria-expanded="${noteOpen}">${ico("info")}About</button>` : "") + `</div>` +
     (open ? more.map((t) => `<p class="note">${esc(t)}</p>`).join("") : "");
 }
+let also = ""; // the extra log form opened on this day: "run", "combat" or none
+$app.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-also]");
+  if (b) { also = also === b.dataset.also ? "" : b.dataset.also; render(); }
+});
+// On a rest day: the next session, so the screen says what is coming.
+function nextUp() {
+  const i0 = ORDER.indexOf(selected), base = effectiveWeek(state.program);
+  for (let i = 1; i <= 7; i++) {
+    const d = ORDER[(i0 + i) % 7], later = i0 + i > 6, ss = SESSIONS[later ? base[d] : getSid(d)];
+    if (!ss || ss.kind === "rest") continue;
+    const inner = `<span class="th">${KIND_ICON[ss.kind] || KIND_ICON.gym}</span><span class="en"><small>Next up</small>${esc(ss.title)}</span><span class="nd">${FULL[d]}${later ? ", next week" : ""}</span>`;
+    return later ? `<div class="nx">${inner}</div>` : `<button type="button" class="nx" data-day="${d}">${inner}</button>`;
+  }
+  return "";
+}
 function exRow(it, sid) {
   const slg = slug(it.n), dk = doneKey(sid, it), isDone = !!state.done[dk];
   const wkg = parseFloat(state.weights[slg]);
@@ -4789,12 +4832,18 @@ function render() {
   const rows = items.map((it) => exRow(it, sid)).join("");
   const list = rows ? `<ul class="list">${rows}</ul>` : "";
   const after = prog.runWith && prog.runWith[selected];
-  const log = s.kind === "combat" ? combatLog() : s.kind === "run" ? runLog("") :
+  const log = s.kind === "combat" ? combatLog() : s.kind === "run" ? runLog("", true) :
     after ? `<details class="fold"${state.runs.some((r) => r.d === wd[selected].ds) ? " open" : ""}><summary>${KIND_ICON.run}Run after lifting</summary>${runLog(after)}</details>` : "";
+  const dsel = wd[selected].ds, ran = state.runs.some((r) => r.d === dsel), fought = state.combat.some((x) => x.d === dsel);
+  const canRun = s.kind !== "run" && !after, canFight = s.kind !== "combat" && (!!(PROGRAM_META[state.program] || {}).combat || state.combat.length > 0);
+  const showRun = canRun && (also === "run" || ran), showFight = canFight && (also === "combat" || fought);
+  const alsoBtn = (k, on, label) => `<button type="button" data-also="${k}" aria-pressed="${on}">${KIND_ICON[k]}${label}</button>`;
+  const extra = (s.kind === "rest" ? nextUp() : "") + (canRun || canFight ? `<div class="also"><span>Add to this day</span>${canRun ? alsoBtn("run", showRun, "Run") : ""}${canFight ? alsoBtn("combat", showFight, sportName(combatSportDefault()) || "Combat") : ""}</div>` +
+    (showRun ? runLog("") : "") + (showFight ? combatLog() : "") : "");
   $app.innerHTML = topbar() + inboxBanner() +
     `<div class="week" role="group" aria-label="Week">${week}</div>` + `<button type="button" class="pbar" data-page="plan"><span class="pi">${ico("swap")}</span><span class="pnm"><small>Program</small>${esc(prog.name)}</span><b>Change</b></button>` + weighPrompt() +
-    dayHead(s, sid, counts(sid), prog) +
-    (s.kind === "run" ? log + (list ? `<h3>Optional</h3>` + list : "") : list + log) +
+    dayHead(s, sid, counts(sid), prog) + (s.kind === "run" ? readyLine(dsel).replace('class="ready"', 'class="ready top"') : "") +
+    (s.kind === "run" ? log + (list ? `<h3>Optional</h3>` + list : "") : list + log) + extra +
     tabBar() + `<button type="button" class="fab" data-page="coach" >${ico("spark")}AI coach</button>`;
 }
 
@@ -4931,7 +4980,7 @@ $app.addEventListener("click", (e) => {
   const p = e.target.closest("[data-program]");
   if (p) { state.program = p.dataset.program; save(); render(); return; }
   const d = e.target.closest("[data-day]");
-  if (d) { selected = d.dataset.day; noteOpen = false; render(); }
+  if (d) { selected = d.dataset.day; noteOpen = false; also = ""; render(); window.scrollTo(0, 0); }
 });
 
 $app.addEventListener("change", (e) => {
@@ -5088,6 +5137,8 @@ let syncMsg = "";
 let lastAt = 0;
 let pushTimer = null;
 let pushing = false;
+let starting = false; // login is still being checked, the data on this phone is already on screen
+let booting = false; // first sync after opening is still running: nothing is sent up before it has been read
 
 function isDirty() { try { return localStorage.getItem(DIRTY_KEY) === "1"; } catch (e) { return false; } }
 function setDirty(v) {
@@ -5173,6 +5224,8 @@ function topbar() {
   if (sb && user) {
     const nm = (state.profile && state.profile.name) || user.email || "?";
     right = `<div class="acct"><span id="sync" class="sync">${esc(syncMsg)}</span><button type="button" class="av" data-profile="edit" aria-label="Profile">${esc(nm.trim().charAt(0).toUpperCase())}</button></div>`;
+  } else if (sb && starting) {
+    right = `<div class="acct"><span id="sync" class="sync">Connecting...</span></div>`;
   } else if (sb) {
     right = `<div class="acct"><button type="button" class="link" data-auth="in">Sign in</button></div>`;
   }
@@ -5250,6 +5303,7 @@ function schedulePush() {
 async function pushNow() {
   if (!sb || !user) return;
   clearTimeout(pushTimer);
+  if (booting) { pushTimer = setTimeout(pushNow, 1500); return; }
   if (pushing) { pushTimer = setTimeout(pushNow, 800); return; }
   pushing = true;
   try {
@@ -5269,13 +5323,17 @@ async function pushNow() {
 }
 
 async function onSignedIn(session, mode) {
-  user = session.user;
+  user = session.user; starting = false;
   rememberBrowser("account");
   const owner = knownOwner();
   const sameOwner = !owner || owner === user.id;
   if (!owner) setOwner(user.id);
   try { localStorage.removeItem(GUEST_KEY); } catch (e) {}
-  $app.innerHTML = topbar() + `<p class="blurb">Loading your data...</p>`;
+  // This phone already holds this account's data: show it now and sync behind it. Weak gym signal no longer means a blank screen.
+  const quick = !!owner && sameOwner && mode !== "merge" && !!(state.profile || state.profileSkip);
+  const before = quick ? JSON.stringify(state) : "";
+  if (quick) { booting = true; setSync("Syncing..."); render(); }
+  else $app.innerHTML = topbar() + `<p class="blurb">Loading your data...</p>`;
   try {
     const r = await sb.from("user_data").select("data, updated_at").eq("user_id", user.id).maybeSingle();
     if (r.error) throw r.error;
@@ -5292,13 +5350,16 @@ async function onSignedIn(session, mode) {
       try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     }
     setOwner(user.id);
+    booting = false;
     if (needPush) { setDirty(true); await pushNow(); }
     setSync("Synced");
   } catch (e) {
     setSync("Offline. Using the data on this device.");
   }
+  booting = false;
   if (!state.profile && !state.profileSkip) pview = "profile";
-  render();
+  const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if (!quick || (JSON.stringify(state) !== before && !typing && !editing)) render();
   loadInbox();
 }
 
@@ -5474,8 +5535,21 @@ $app.addEventListener("keydown", (e) => {
 
 window.addEventListener("online", () => { if (user && isDirty()) pushNow(); });
 
+/* The app is often left open. When it is looked at again on a new day, and nobody touched it for two hours,
+   it goes back to today. A workout that runs past midnight is left alone. */
+let seenDay = ymd(new Date()), lastTouch = Date.now();
+["click", "input", "touchstart"].forEach((t) => document.addEventListener(t, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+function dayTick() {
+  const now = ymd(new Date());
+  if (now === seenDay || Date.now() - lastTouch < 2 * 3600 * 1000) return;
+  seenDay = now;
+  selected = todayKey(); focus = null; editing = false; also = ""; noteOpen = false;
+  if (!onInstall && document.querySelector(".tabs, .pg, .fc")) { if (pview === "coach" || pview === "weekly") pview = ""; render(); window.scrollTo(0, 0); }
+}
+setInterval(() => { if (document.visibilityState === "visible") dayTick(); }, 60000);
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState !== "visible" || !sb || !user) return;
+  if (document.visibilityState === "visible") dayTick();
+  if (document.visibilityState !== "visible" || !sb || !user || booting) return;
   loadInbox();
   if (isDirty()) { pushNow(); return; }
   try {
@@ -5493,6 +5567,7 @@ document.addEventListener("visibilitychange", async () => {
 
 async function boot() {
   if (!sb) { render(); return; }
+  if (knownOwner() && !recoveryMode && (state.profile || state.profileSkip) && !/access_token|type=|code=|error/.test(location.hash + location.search)) { starting = true; render(); }
   try {
     const r = await sb.auth.getSession();
     if (r.data && r.data.session && recoveryMode) { showReset(); return; }
@@ -5503,6 +5578,7 @@ async function boot() {
       return;
     }
   } catch (e) {}
+  starting = false;
   try { localStorage.removeItem(MERGE_KEY); } catch (e) {}
   let guest = false;
   try { guest = localStorage.getItem(GUEST_KEY) === "1"; } catch (e) {}
