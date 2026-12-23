@@ -745,6 +745,24 @@ h3{font-size:17px;margin:20px 0 4px}
 .pg .tb{min-height:44px;padding:0 2px;justify-content:flex-end}
 .ready.top{margin:2px 0 16px;color:var(--muted)}
 .srow select{-webkit-appearance:none;appearance:none;padding-right:22px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 0 center;background-size:15px;text-align:right;text-align-last:right}
+.fc .pg{grid-template-columns:72px 1fr 72px}
+.pgr{display:flex;justify-content:flex-end;gap:8px}
+.fw.run{justify-content:center}
+.fw .tclock{font:600 58px/62px var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.tbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:190px;margin-top:12px}
+.tbtn svg{width:16px;height:16px}
+.fs button:disabled{opacity:.45}
+.rest{position:relative;display:flex;align-items:center;gap:8px;width:100%;max-width:340px;min-height:52px;margin-top:auto;padding:6px 6px 8px 16px;border-radius:16px;background:var(--surface);font-size:13px;color:var(--muted);overflow:hidden}
+.rest b{flex:1;text-align:left;font-family:var(--display);font-weight:600;font-size:22px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.rest button{min-height:40px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--ink);font-size:13px;font-weight:600}
+.rest .rb{width:40px;height:40px;padding:0;background:var(--bg)}
+.rest .rb svg{width:15px;height:15px}
+.rest i{position:absolute;left:0;bottom:0;height:2px;background:var(--ink);transition:width .25s linear}
+.rest.end{justify-content:center;padding:6px 16px;color:var(--ink);font-weight:600}
+.fc .rest+.fd{margin-top:10px}
+.fc:has(.rest) .fs:nth-last-of-type(2){margin-bottom:22px}
+.hd.cap{margin-top:2px}
+@media (prefers-reduced-motion:reduce){.rest i{transition:none}}
 </style>
 </head>
 <body>
@@ -1888,13 +1906,35 @@ function runsCard() {
 
 // The date an entry should carry: the day that is open in the app, as long as
 // it is today or earlier this week. Later days this week use today's date.
-function entryDate() {
-  const now = new Date();
+// An exercise done before its day stays where it was logged. The day remembers that
+// date, so the sets are still there, in one place, when the day itself arrives.
+function entryDate(slg) {
+  const now = new Date(), today = ymd(now);
   const idx = ORDER.indexOf(selected);
   const todayIdx = ORDER.indexOf(todayKey());
-  if (idx < 0 || idx > todayIdx) return ymd(now);
+  if (slg) { const e = earlyOf(slg); if (e && e <= today) return e; }
+  if (idx < 0 || idx > todayIdx) return today;
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (todayIdx - idx));
   return ymd(d);
+}
+function earlyOf(slg, ds) {
+  const e = state.early && state.early[(ds || dayDate(selected)) + "|" + slg];
+  return e && entryOn(slg, e) ? e : "";
+}
+function noteEarly(slg, d) {
+  const ds = dayDate(selected);
+  if (d < ds) { state.early = state.early || {}; state.early[ds + "|" + slg] = d; }
+}
+// true when the entry on this date belongs to another day's session that was done early
+function lentOut(slg, ds) {
+  const e = state.early || {};
+  return Object.keys(e).some((k) => e[k] === ds && k.slice(11) === slg && k.slice(0, 10) !== ds);
+}
+function pruneEarly(st) {
+  if (!st.early || typeof st.early !== "object") { delete st.early; return; }
+  const cur = weekKey();
+  Object.keys(st.early).forEach((k) => { if (wkOf(k.slice(0, 10)) !== cur) delete st.early[k]; });
+  if (!Object.keys(st.early).length) delete st.early;
 }
 
 function ymd(d) {
@@ -1936,6 +1976,7 @@ function removeEntry(slg, ds) {
   if (i < 0) return null;
   const ent = h.e.splice(i, 1)[0];
   if (!h.e.length) delete state.history[slg];
+  if (state.early) Object.keys(state.early).forEach((k) => { if (state.early[k] === ds && k.slice(11) === slg) delete state.early[k]; });
   refreshWeight(slg);
   return ent;
 }
@@ -1947,8 +1988,8 @@ function restoreEntry(slg, name, ent) {
   refreshWeight(slg);
 }
 function clearWeightEntry(slg) {
-  const ds = entryDate();
-  if (dayDate(selected) !== ds) return;
+  const ds = entryDate(slg);
+  if (dayDate(selected) !== ds && !earlyOf(slg)) return;
   const h = state.history[slg];
   const ex = h ? h.e.find((x) => x.d === ds) : null;
   if (!ex) return;
@@ -1970,26 +2011,37 @@ function recordWeight(slg, name, val) {
   state.weights[slg] = String(kg);
   const h = state.history[slg] || (state.history[slg] = { n: name, e: [] });
   h.n = name;
-  const d = entryDate();
+  const d = entryDate(slg);
   const ex = h.e.find((x) => x.d === d);
   if (ex) ex.kg = kg; else h.e.push({ d, kg });
+  noteEarly(slg, d);
   h.e.sort((a, b) => (a.d < b.d ? -1 : 1));
   save();
 }
 
-function thisWeekBody() {
-  const w = weekKey();
-  return state.body.find((x) => x.w === w) || null;
+// One point per week: the average of that week's weigh-ins.
+function bodyWeeks() {
+  const m = new Map();
+  state.body.forEach((x) => {
+    const w = x.w || wkOf(x.d), g = m.get(w) || { w, d: w, sum: 0, n: 0 };
+    g.sum += x.kg; g.n++; m.set(w, g);
+  });
+  return Array.from(m.values()).sort((a, b) => (a.w < b.w ? -1 : 1)).map((g) => ({ w: g.w, d: g.d, n: g.n, kg: Math.round((g.sum / g.n) * 100) / 100 }));
+}
+function fmtTime(t) {
+  const p = String(t).split(":"), h = Number(p[0]);
+  return (h % 12 || 12) + ":" + p[1] + (h < 12 ? " AM" : " PM");
 }
 function saveBody(val) {
   const raw = parseKg(val);
   if (raw === null) return false;
-  const kg = round3(fromU(raw));
-  const w = weekKey(), d = ymd(new Date());
-  const ex = state.body.find((x) => x.w === w);
-  if (ex) { ex.kg = kg; ex.d = d; } else state.body.push({ w, d, kg });
-  state.body.sort((a, b) => (a.d < b.d ? -1 : 1));
+  const kg = round3(fromU(raw)), now = new Date(), d = ymd(now);
+  const t = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"), id = d + "T" + t;
+  const ex = state.body.find((x) => x.id === id); // twice in one minute is a correction
+  if (ex) ex.kg = kg; else state.body.push({ id, w: weekKey(), d, t, kg });
+  state.body.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   save();
+  showToast("Saved " + fmtU(kg) + " " + uLbl() + ", " + fmtTime(t) + ".");
   return true;
 }
 
@@ -2072,7 +2124,8 @@ function setsText(x, timed) {
   return (x.sets || []).map((s) => (s.kg ? fmtU(s.kg) : "BW") + (s.reps ? " x " + s.reps : "")).join(", ");
 }
 function recordSet(slg, name, i, field, val) {
-  const d = entryDate();
+  const d = entryDate(slg);
+  noteEarly(slg, d);
   const h = state.history[slg] || (state.history[slg] = { n: name, e: [] });
   h.n = name;
   let ex = h.e.find((x) => x.d === d);
@@ -2237,7 +2290,7 @@ function weekStats() {
   const wr = state.runs.filter((r) => r.w === wk);
   let logged = 0;
   Object.keys(state.history).forEach((k) => state.history[k].e.forEach((x) => { if (wkOf(x.d) === wk) { logged++; sessions.add(x.d); } }));
-  const bw = state.body.slice(-2);
+  const bw = bodyWeeks().slice(-2);
   return {
     sessionsDone: sessions.size + new Set(wr.map((r) => r.d)).size + state.combat.filter((x) => x.w === wk).length,
     combatMinutes: state.combat.filter((x) => x.w === wk).reduce((t, x) => t + x.min, 0),
@@ -2269,7 +2322,7 @@ function exportData(kind) {
     "workout", x.d, state.history[k].n, x.kg || "",
     x.sets ? x.sets.map((s) => (s.kg || "") + "x" + (s.reps || "") + (s.reps && timedByName(state.history[k].n) ? "sec" : "")).join("; ") : "", "", "", "", "", "", ""
   ])));
-  state.body.forEach((x) => rows.push(["body_weight", x.d, "", x.kg, "", "", "", "", "", "", ""]));
+  state.body.forEach((x) => rows.push(["body_weight", x.d, x.t || "", x.kg, "", "", "", "", "", "", ""]));
   state.runs.forEach((r) => rows.push(["run", r.d, "", "", "", r.km, Math.round(r.sec / 6) / 10, fmtDur(r.sec / r.km), r.hr || "", r.cad || "", r.stride || ""]));
   state.combat.forEach((c) => rows.push(["combat", c.d, sportName(c.sport), "", "", "", c.min, "", c.hr || "", "", ""]));
   rows.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
@@ -2282,6 +2335,7 @@ function settingsCard() {
   const row = (label, attr) => `<button type="button" class="srow" ${attr}><span>${label}</span>${ico("next")}</button>`;
   let html = `<h3>Settings</h3><section class="hcard rows">` +
     `<div class="srow"><span>Weight unit</span><span class="sides" role="group" aria-label="Weight unit"><button type="button" data-unit="kg" aria-pressed="${u === "kg"}">kg</button><button type="button" data-unit="lb" aria-pressed="${u === "lb"}">lb</button></span></div>` +
+    `<div class="srow"><span>Rest timer</span><span class="sides" role="group" aria-label="Rest timer between sets"><button type="button" data-restset="on" aria-pressed="${!state.restOff}">On</button><button type="button" data-restset="off" aria-pressed="${!!state.restOff}">Off</button></span></div>` +
     `<label class="srow"><span>Weigh-in day</span><select id="bodyDay">${ORDER.map((d) => `<option value="${d}"${d === state.bodyDay ? " selected" : ""}>${FULL[d]}</option>`).join("")}</select></label>` +
     (user ? row("Profile", 'data-profile="edit"') : "") + row("Export spreadsheet", 'data-export="csv"') + row("Export all data", 'data-export="json"');
   if (!standalone) html += deferredPrompt ? row("Install the app", 'data-install="1"') : `<details class="fold"><summary>Install the app</summary><p class="hd">iPhone: tap Share, then Add to Home Screen.<br>Android: open the browser menu, then Install app.</p></details>`;
@@ -2384,14 +2438,27 @@ function chart(pts, cls, fmt, opt) {
     ? `<line class="avgl" x1="${L}" x2="${W - R}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}"></line>` : "";
   let vals = "";
   if (pts.length <= 8) {
-    vals = pts.map((p, i) => {
-      const x = X(ts[i]);
+    // the newest, the first, the highest and the lowest get their label first. One that would touch another label or the average line is left out.
+    const placed = [], out = [], avgY = avgLine ? Y(avg) : -99;
+    const rank = (i) => (i === pts.length - 1 ? 0 : i === 0 ? 1 : pts[i].kg === hi || pts[i].kg === lo ? 2 : 3);
+    pts.map((_, i) => i).sort((p, q) => rank(p) - rank(q) || p - q).forEach((i) => {
+      const p = pts[i], x = X(ts[i]), txt = String(f(p.kg)), w = txt.length * 6.4 + 2;
       const anc = x < L + 22 ? "start" : (x > W - R - 22 ? "end" : "middle");
+      const left = anc === "start" ? x : anc === "end" ? x - w : x - w / 2;
       const pv = i > 0 ? pts[i - 1].kg : null, nx = i < pts.length - 1 ? pts[i + 1].kg : null;
       const lowerVis = (a) => (opt.invert ? a < p.kg : a > p.kg);
       const below = (pv === null || lowerVis(pv)) && (nx === null || lowerVis(nx));
-      return `<text class="pv" x="${x.toFixed(1)}" y="${(Y(p.kg) + (below ? 18 : -9)).toFixed(1)}" text-anchor="${anc}">${f(p.kg)}</text>`;
-    }).join("");
+      (below ? [18, -9] : [-9, 18]).some((dy) => {
+        const y = Y(p.kg) + dy, box = [left - 2, y - 11, left + w + 2, y + 3];
+        if (box[1] < 1 || box[3] > H - B + 7) return false;
+        if (avgY > box[1] - 6 && avgY < box[3] + 4) return false;
+        if (placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) return false;
+        placed.push(box);
+        out.push(`<text class="pv" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anc}">${txt}</text>`);
+        return true;
+      });
+    });
+    vals = out.join("");
   }
   let xi = pts.length <= 5 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
   xi = xi.filter((v, i, arr) => arr.indexOf(v) === i);
@@ -2439,7 +2506,7 @@ function confirmDelete(dk) {
     const suf = "|" + slg;
     Object.keys(state.done).forEach((k) => { if (k.indexOf(d + "|") === 0 && k.endsWith(suf)) delete state.done[k]; });
   } else {
-    state.body = state.body.filter((x) => x.d !== parts[2]);
+    state.body = state.body.filter((x) => x.id !== parts[2]);
   }
   save(); render();
 }
@@ -2458,18 +2525,38 @@ function entriesList(e, key, kind) {
 }
 
 
+function bodyList(e) {
+  return `<details${pendingDel && pendingDel.indexOf("b|") === 0 ? " open" : ""}><summary>All weigh-ins (${e.length})</summary><ul class="ent">` +
+    e.slice().reverse().map((x) => {
+      const dk = "b||" + x.id, when = fmtDate(x.d) + (x.t ? " at " + fmtTime(x.t) : "");
+      if (pendingDel === dk) {
+        return `<li class="confirm"><p class="warn">Delete the weigh-in from ${when}? This can't be undone.</p>` +
+          `<div class="inl2"><button type="button" class="btn danger" data-delok="${esc(dk)}">Delete</button><button type="button" class="btn2" data-delno="1">Cancel</button></div></li>`;
+      }
+      return `<li><span>${fmtDate(x.d)}${x.t ? `<small>${fmtTime(x.t)}</small>` : ""}</span><b>${fmtU(x.kg)} ${uLbl()}</b>` +
+        `<button type="button" class="x" data-del="${esc(dk)}" aria-label="Delete the weigh-in from ${when}">\u00d7</button></li>`;
+    }).join("") + `</ul></details>`;
+}
 function bodyView() {
-  const cur = thisWeekBody(), e = state.body, last = e.length ? e[e.length - 1] : null;
+  const e = state.body, last = e.length ? e[e.length - 1] : null, wk = bodyWeeks();
+  let trend = "";
+  if (wk.length > 1) {
+    const diff = wk[wk.length - 1].kg - wk[0].kg;
+    trend = "Weekly average, " + (Math.abs(diff) < 0.05 ? "no change" : (diff > 0 ? "+" : "-") + fmtU1(Math.abs(diff)) + " " + uLbl()) + " since " + fmtDate(wk[0].d);
+  }
   return `<section class="hcard">` +
-    (last ? `<span class="hv">${fmtU(last.kg)} <small>${uLbl()}</small></span><p class="hd">${deltaText(e)}</p>` + (e.length > 1 ? chart(e, "body", fmtU1) : "") : `<h3 class="hn">Body weight</h3>`) +
-    `<div class="inl mt12"><input id="bdKg" type="text" inputmode="decimal" placeholder="${cur ? "" : "This week, " + uLbl()}" aria-label="This week's weight in ${uLbl()}" value="${cur ? esc(fmtU(cur.kg)) : ""}" autocomplete="off">` +
-    `<button type="button" class="btn" data-bodysave="bdKg">${cur ? "Update" : "Save"}</button></div>` +
-    (e.length ? entriesList(e, "", "b") : "") + `</section>` + settingsCard();
+    (last ? `<span class="hv">${fmtU(last.kg)} <small>${uLbl()}</small></span><p class="hd">${fmtDate(last.d)}${last.t ? " at " + fmtTime(last.t) : ""}</p>` +
+      (wk.length > 1 ? chart(wk, "body", fmtU1) + `<p class="hd cap">${trend}</p>` : `<p class="hint">Weigh in as often as you like. The graph shows one point per week, the average of that week.</p>`)
+      : `<h3 class="hn">Body weight</h3><p class="hint">Weigh in as often as you like. The graph shows one point per week, the average of that week.</p>`) +
+    `<div class="inl mt12"><input id="bdKg" type="text" inputmode="decimal" placeholder="Weight now, ${uLbl()}" aria-label="Your weight now in ${uLbl()}" autocomplete="off">` +
+    `<button type="button" class="btn" data-bodysave="bdKg">Save</button></div>` +
+    (e.length ? bodyList(e) : "") + `</section>` + settingsCard();
 }
 
 function weighPrompt() {
-  if (todayKey() !== state.bodyDay || thisWeekBody()) return "";
-  return `<div class="weigh"><div><b>Weigh-in day</b><span>Log your body weight for this week.</span></div>` +
+  const today = ymd(new Date());
+  if (todayKey() !== state.bodyDay || state.body.some((x) => x.d === today)) return "";
+  return `<div class="weigh"><div><b>Weigh-in day</b><span>Log your body weight today.</span></div>` +
     `<input id="wiKg" type="text" inputmode="decimal" placeholder="${uLbl()}" aria-label="Body weight in ${uLbl()}" autocomplete="off">` +
     `<button type="button" class="btn" data-bodysave="wiKg">Save</button></div>`;
 }
@@ -2909,7 +2996,7 @@ function nextTarget(it, es, asOf) {
   return { up: false, kg: top, text: wt(top) + ", one more rep than " + sets.map((s) => s.reps).join(", ") + (full ? "" : ", and all " + pr.sets + " sets") };
 }
 function nudgeFor(it, slg) {
-  const d = entryDate(), es = liftSessions(state.history[slg]).filter((x) => x.d < d), last = es[es.length - 1];
+  const d = entryDate(slg), es = liftSessions(state.history[slg]).filter((x) => x.d < d), last = es[es.length - 1];
   const t = nextTarget(it, es, d), pr = planRange(it.s);
   if (t && t.sec) return `<p class="nudge">Try ${t.hard ? "a harder version" : (t.kg ? fmtGym(t.kg) + " " + gymUnit() + ", " : "") + fmtSec(t.sec)}</p>`;
   if (!t || !pr) return "";
@@ -2977,7 +3064,7 @@ function dayStatus(k) {
   const items = getItems(sid).filter((i) => !i.opt), n = items.filter((i) => exDone(i, sid, ds)).length;
   return ds > today ? "upcoming" : n && n >= Math.ceil(items.length * 0.8) ? "done" : n ? "partly done" : ds === today ? "not started" : "missed";
 }
-function exDone(it, sid, ds) { return !!state.done[doneKey(sid, it, ds)] || !!entryOn(slug(it.n), ds); }
+function exDone(it, sid, ds) { const g = slug(it.n); return !!state.done[doneKey(sid, it, ds)] || !!earlyOf(g, ds) || (!!entryOn(g, ds) && !lentOut(g, ds)); }
 function viewMoment() {
   const ds = dayDate(selected), today = ymd(new Date()), sid = getSid(selected), kind = SESSIONS[sid].kind;
   if (kind === "rest") return "rest day";
@@ -3087,15 +3174,21 @@ async function askServer(payload) {
     return { text: data.insight };
   } catch (e) { return { error: "Could not reach the server. Try again." }; }
 }
+function plainText(v) {
+  if (typeof v === "string") return v.replace(/\s+[\u2014\u2013]\s+/g, ", ").replace(/[\u2014\u2013]/g, "-").replace(/;\s+(\S)/g, (m, c) => ". " + c.toUpperCase()).replace(/;/g, ",");
+  if (Array.isArray(v)) return v.map(plainText);
+  if (v && typeof v === "object") { const o = {}; Object.keys(v).forEach((k) => { o[k] = plainText(v[k]); }); return o; }
+  return v;
+}
 function readAnswer(t) {
   const s = String(t || "").trim();
   if (s.charAt(0) !== "{") return null;
-  try { const o = JSON.parse(s); return o && typeof o.headline === "string" ? o : null; } catch (e) { return null; }
+  try { const o = JSON.parse(s); return o && typeof o.headline === "string" ? plainText(o) : null; } catch (e) { return null; }
 }
 function answerHtml(t) {
   const o = readAnswer(t);
   if (!o) {
-    const ls = String(t || "").split("\n").filter((l) => l.trim()).map((l) => [l, l.match(/^([A-Z][A-Za-z ]{2,28}): (.+)$/)]);
+    const ls = plainText(String(t || "")).split("\n").filter((l) => l.trim()).map((l) => [l, l.match(/^([A-Z][A-Za-z ]{2,28}): (.+)$/)]);
     return ls.some((x) => x[1]) ? `<div class="ans">${ls.map((x) => (x[1] ? `<p class="apt"><b>${esc(x[1][1])}</b>${esc(x[1][2])}</p>` : `<p class="apt">${esc(x[0])}</p>`)).join("")}</div>` : `<p class="iout">${esc(t)}</p>`;
   }
   const arr = (x) => (Array.isArray(x) ? x : []);
@@ -3229,11 +3322,11 @@ function insightSignals() {
     out.running = o;
   }
 
-  if (state.body.length >= 3) {
-    const bw = state.body;
+  if (bodyWeeks().length >= 3) {
+    const bw = bodyWeeks(); // weekly averages, so several weigh-ins in a week count once
     const a = bw[Math.max(0, bw.length - 6)], z = bw[bw.length - 1];
     const wks = Math.max(1, dd(a.d, z.d) / 7);
-    out.bodyWeight = { latestKg: z.kg, changeKgPerWeek: r2((z.kg - a.kg) / wks), weighIns: bw.length };
+    out.bodyWeight = { latestKg: z.kg, changeKgPerWeek: r2((z.kg - a.kg) / wks), weighIns: state.body.length };
   }
 
   if (state.combat.length) {
@@ -3974,30 +4067,129 @@ function doImport(kind) {
 }
 
 /* ---------- How-to sheet with video ---------- */
-const HOWTO = {
-  "incline-press-30": {
-    title: "Incline press (30\u00b0)",
-    vid: "v8JWQScqYnE",
-    vertical: true,
-    start: 0,
-    cues: [
-      ["Setup", "Set the bench to about 30 degrees. Plant your feet, pull your shoulder blades back and down, and keep your upper back pressed into the pad. Grip a little wider than your shoulders."],
-      ["Movement", "Lower the weight under control to your upper chest, with your elbows about 45 to 60 degrees from your body. Press up until your arms are straight, without shrugging your shoulders."],
-      ["Common mistake", "Setting the bench too steep, which turns it into a shoulder press. Also flaring the elbows wide or bouncing the weight off your chest."]
-    ]
-  }
+// Demo clips: one short clip per exercise, each showing that one movement only.
+const HOW_VID = {"incline-press-30":"v8JWQScqYnE"};
+// name: [setup, movement, common mistake]
+const HOW_TIP = {
+"Incline press (30\u00b0)":["Set the bench to about 30 degrees. Plant your feet, pull your shoulder blades back and down, and keep your upper back pressed into the pad. Grip a little wider than your shoulders.","Lower the weight under control to your upper chest, with your elbows about 45 to 60 degrees from your body. Press up until your arms are straight, without shrugging your shoulders.","Setting the bench too steep, which turns it into a shoulder press. Also flaring the elbows wide or bouncing the weight off your chest."],
+"Low-incline DB press":["Set the bench to 15 to 30 degrees. Sit back with a dumbbell on each thigh, kick them up as you lie down, and pull your shoulder blades together.","Lower the dumbbells to the sides of your upper chest until you feel a stretch. Press up and slightly in until your arms are straight.","Cutting the bottom short. The stretch at the bottom is where most of the growth comes from."],
+"Smith incline press":["Set the bench to about 30 degrees and slide it so the bar comes down on your upper chest. Shoulder blades back and down, feet flat.","Unhook the bar, lower it to your upper chest under control, then press until your arms are straight.","Placing the bench too far forward, so the bar lands on your neck or your belly instead of your upper chest."],
+"Incline machine press":["Set the seat so the handles line up with your upper chest. Keep your back and head on the pad and your shoulder blades pulled back.","Press until your arms are almost straight, then come back slowly until you feel a stretch across the chest.","Letting your shoulders roll forward at the top, which takes the work away from the chest."],
+"Low-to-high cable fly":["Set both pulleys at the lowest position. Take one handle in each hand, step forward, and stand tall with a slight bend in your elbows.","Sweep your hands up and together until they meet in front of your face. Squeeze for a moment, then lower slowly.","Bending the elbows more as you lift, which turns it into a curl. Keep the same elbow angle the whole way."],
+"Incline cable fly":["Put an incline bench between two low pulleys, set to about 30 degrees. Lie back with one handle in each hand, arms out with a soft bend.","Bring your hands together above your upper chest in a wide arc. Lower slowly until you feel a deep stretch.","Going too heavy and turning it into a press. The arms should stay long."],
+"Pec deck fly":["Set the seat so your hands are level with your chest. Keep your back flat on the pad and your chest up.","Bring the handles together in front of you, squeeze for a moment, then open slowly until you feel a stretch.","Letting the weights slam back, or opening so far that the front of the shoulder hurts."],
+"Deficit push-up":["Put your hands on two plates, handles or dumbbells so your chest can go lower than your hands. Body in one straight line, abs and glutes tight.","Lower until your chest drops below your hands, then press up until your arms are straight.","Letting the hips sag or stopping short of the extra depth, which is the whole point of the deficit."],
+"Barbell bench press":["Lie with your eyes under the bar. Plant your feet, pull your shoulder blades back and down, and grip a little wider than your shoulders.","Lower the bar under control to the middle of your chest, with your elbows about 45 to 60 degrees from your body. Press up until your arms are straight.","Bouncing the bar off your chest or lifting your hips off the bench. Use a spotter or safety arms when it gets heavy."],
+"Dumbbell bench press":["Sit with a dumbbell on each thigh, kick them up as you lie back, and pull your shoulder blades together. Feet flat on the floor.","Lower the dumbbells to the sides of your chest until you feel a stretch. Press up until your arms are straight.","Flaring the elbows straight out to the sides. Keep them about 45 degrees from your body."],
+"Push-up":["Hands a little wider than your shoulders, body in one straight line from head to heels. Tighten your abs and glutes.","Lower until your chest is just above the floor, with your elbows about 45 degrees from your body. Press up until your arms are straight.","Hips sagging or sticking up, and lowering only halfway."],
+"Chest dip":["Hold the bars with straight arms. Lean your chest forward and cross your feet behind you.","Lower until your shoulders are about level with your elbows, then press up until your arms are straight.","Dropping too deep too fast, which strains the front of the shoulder. Control the way down."],
+"Machine chest press":["Set the seat so the handles line up with the middle of your chest. Back flat on the pad, shoulder blades pulled back.","Press until your arms are almost straight, then return slowly until you feel a stretch across the chest.","Letting your shoulders round forward, or cutting the range short with too much weight."],
+"Weighted pull-up":["Add weight with a belt or hold a dumbbell between your feet. Grip the bar a little wider than your shoulders and hang with straight arms.","Pull your chest toward the bar by driving your elbows down. Lower all the way until your arms are straight.","Adding weight before you can do clean reps. Half reps with weight build less than full reps without it."],
+"Pull-up":["Grip the bar a little wider than your shoulders, palms facing away. Hang with straight arms and tight abs.","Pull your chest toward the bar by driving your elbows down to your sides. Lower all the way until your arms are straight.","Swinging or kicking to get up, and not lowering all the way."],
+"Chin-up":["Grip the bar at shoulder width with your palms facing you. Hang with straight arms.","Pull until your chin is over the bar, keeping your elbows close to your body. Lower slowly until your arms are straight.","Stopping the way down early. The full stretch at the bottom is part of the rep."],
+"Lat pulldown":["Set the thigh pad snug. Grip the bar a little wider than your shoulders and lean back slightly with your chest up.","Pull the bar to your upper chest by driving your elbows down. Let it rise slowly until your arms are straight.","Leaning far back and using your body to swing the weight down."],
+"Neutral-grip pulldown":["Use the handle with palms facing each other. Set the thigh pad snug and keep your chest up.","Pull the handle to your upper chest, elbows close to your sides. Let it rise slowly until your arms are straight.","Rounding your back and pulling with your arms only. Lead with the elbows."],
+"Straight-arm pulldown":["Stand facing a high pulley with a bar or rope. Lean forward a little, arms straight with a soft elbow.","Sweep the bar down to your thighs without bending your elbows. Let it rise slowly until your arms are above shoulder height.","Bending the elbows, which turns it into a triceps pushdown."],
+"Chest-supported row":["Lie chest down on the pad with your feet set. Take the handles or dumbbells with straight arms.","Pull your elbows back until your hands reach your ribs and squeeze your shoulder blades together. Lower until your arms are straight.","Lifting your chest off the pad to help the weight up."],
+"One-arm row":["Put one hand and the same-side knee on a bench, back flat. Hold a dumbbell in the other hand with a straight arm.","Pull the dumbbell to your hip, elbow close to your body. Lower until your arm is straight and you feel a stretch.","Twisting your body to throw the weight up. Keep your shoulders level."],
+"Dumbbell row":["Put one hand and the same-side knee on a bench, back flat. Hold a dumbbell in the other hand with a straight arm.","Pull the dumbbell to your hip, elbow close to your body. Lower until your arm is straight and you feel a stretch.","Twisting your body to throw the weight up. Keep your shoulders level."],
+"Seated cable row":["Sit with your feet on the plate and knees slightly bent. Hold the handle with straight arms and sit tall.","Pull the handle to your lower ribs and squeeze your shoulder blades together. Return slowly until your arms are straight.","Rocking back and forth with your body. Your back should barely move."],
+"Barbell row":["Stand with the bar over the middle of your feet. Bend at the hips until your back is nearly level with the floor, back flat, knees soft.","Pull the bar to your lower ribs, elbows back. Lower it under control until your arms are straight.","Standing up more and more as the set goes on, or rounding the lower back."],
+"Machine row":["Set the chest pad so you can just reach the handles with straight arms. Sit tall with your chest on the pad.","Pull your elbows back until your hands reach your ribs. Return slowly until your arms are straight.","Shrugging your shoulders up to your ears as you pull."],
+"T-bar row":["Stand over the bar with your feet at shoulder width. Bend at the hips with a flat back and grip the handle.","Pull the weight to your chest, elbows back. Lower it until your arms are straight.","Rounding the lower back or jerking the weight up with your hips."],
+"Inverted row":["Set a bar at about waist height. Hang under it with straight arms, heels on the floor, body in one straight line.","Pull your chest to the bar and squeeze your shoulder blades together. Lower until your arms are straight.","Letting the hips drop. Keep your body as straight as a plank."],
+"Shrug":["Stand tall holding a bar or dumbbells with straight arms.","Lift your shoulders straight up toward your ears, hold for a moment, then lower slowly.","Rolling the shoulders in circles or bending the elbows. Straight up and straight down."],
+"Back extension":["Set the pad just below your hip bones so you can bend freely. Cross your arms on your chest or hold a plate.","Lower your upper body with a flat back, then come up until your body is in one straight line.","Swinging up past straight and arching the lower back hard."],
+"Overhead press":["Hold the bar just outside your shoulders, resting on your upper chest. Squeeze your glutes and tighten your abs.","Press the bar straight up, moving your head back slightly to let it pass. Finish with the bar over the middle of your feet and arms straight.","Leaning back to turn it into an incline press. If that happens, the weight is too heavy."],
+"Dumbbell shoulder press":["Sit with your back supported, a dumbbell at each shoulder, palms forward or slightly turned in.","Press up until your arms are straight above your shoulders. Lower until the dumbbells are about level with your ears.","Arching the lower back off the pad, or lowering only a short way."],
+"Machine shoulder press":["Set the seat so the handles start about level with your shoulders. Back flat on the pad.","Press up until your arms are almost straight, then lower slowly back to shoulder level.","Setting the seat too low, which puts the shoulders in a painful starting position."],
+"Pike push-up":["Start in a push-up position, then walk your feet in and lift your hips high so your body makes an upside-down V.","Bend your elbows and lower the top of your head toward the floor in front of your hands. Press back up.","Letting the hips drop, which turns it into a normal push-up."],
+"Lateral raise":["Stand tall with a dumbbell in each hand at your sides, elbows slightly bent.","Lift your arms out to the sides until they are level with your shoulders, leading with your elbows. Lower slowly.","Swinging the weights up with your body or shrugging. Go lighter and slower."],
+"Cable lateral raise":["Set the pulley at the lowest position. Stand side-on, hold the handle with the far hand, and hold the machine with the other.","Lift your arm out to the side until it is level with your shoulder, leading with your elbow. Lower slowly.","Leaning away and using your body to start the lift."],
+"Rear delt fly":["Hold two light dumbbells, bend at the hips until your chest faces the floor, back flat, arms hanging with a soft elbow.","Lift your arms out to the sides until they are level with your shoulders. Lower slowly.","Going too heavy and pulling with the back. The upper arms should move wide, away from the body."],
+"Face pull":["Set a rope at about face height. Hold it with thumbs toward you and step back until your arms are straight.","Pull the rope toward your face, spreading your hands apart, until your hands are beside your ears. Return slowly.","Leaning back and rowing it to your chest. Elbows stay high and wide."],
+"Biceps curl":["Stand tall with a weight in each hand, palms forward, elbows at your sides.","Curl the weight up without moving your elbows forward. Lower slowly until your arms are straight.","Swinging your body to get the weight up, and not lowering all the way."],
+"Hammer curl":["Stand tall with a dumbbell in each hand, palms facing each other, elbows at your sides.","Curl the dumbbells up with your palms still facing each other. Lower slowly until your arms are straight.","Letting the elbows drift forward or swinging the weights."],
+"Preacher curl":["Set the seat so your armpits rest at the top of the pad. Upper arms flat on the pad.","Curl the weight up, then lower slowly until your arms are almost straight.","Dropping fast into the bottom. Control it, since the elbow is in a weak position there."],
+"Incline dumbbell curl":["Set a bench to about 60 degrees. Sit back and let your arms hang straight down behind your body.","Curl the dumbbells up without moving your upper arms. Lower slowly until your arms hang straight again.","Bringing the elbows forward, which removes the stretch that makes this exercise useful."],
+"Cable curl":["Set the pulley at the lowest position with a bar or handle. Stand tall with your elbows at your sides.","Curl the handle up, then lower slowly until your arms are straight.","Leaning back to move more weight."],
+"Triceps pushdown":["Set a bar or rope on a high pulley. Stand tall with your elbows pinned to your sides.","Push down until your arms are straight. Let the handle rise slowly until your forearms are just above level.","Letting the elbows flare out or move forward, which brings the shoulders in."],
+"Overhead triceps extension":["Hold one dumbbell with both hands above your head, or face away from a low cable with a rope. Elbows point up and stay close to your head.","Lower the weight behind your head until you feel a deep stretch in the triceps. Straighten your arms.","Letting the elbows spread wide or cutting the stretch short."],
+"Skull crusher":["Lie on a bench holding an EZ bar or dumbbells above your chest, arms straight and tilted slightly back.","Bend only at the elbows and lower the weight toward your forehead or just behind your head. Straighten your arms.","Moving the upper arms, which turns it into a press. Start light, it is hard on the elbows."],
+"Close-grip bench press":["Lie on the bench and grip the bar at shoulder width. Shoulder blades back and down, feet planted.","Lower the bar to your lower chest with your elbows close to your sides. Press up until your arms are straight.","Gripping too narrow, which hurts the wrists. Shoulder width is enough."],
+"Bench dip":["Sit on the edge of a bench with your hands beside your hips. Slide your hips off, legs out in front.","Bend your elbows straight back and lower until your upper arms are about level with the floor. Press up.","Going too deep or letting the shoulders roll forward. Stop if the front of the shoulder hurts."],
+"Hack squat":["Stand on the plate with your feet at shoulder width, back and shoulders against the pads.","Unlock the machine and lower as deep as you can with your heels down. Push back up without locking your knees hard.","Cutting the depth short with too much weight, or letting the heels lift."],
+"Squat":["Rest the bar on your upper back. Feet at shoulder width, toes turned out a little. Take a breath and tighten your abs.","Sit down between your hips, knees in line with your toes, until your thighs are at least level with the floor. Stand up by pushing the floor away.","Knees caving in, heels lifting, or the chest dropping forward on the way up."],
+"Back squat":["Rest the bar on your upper back. Feet at shoulder width, toes turned out a little. Take a breath and tighten your abs.","Sit down between your hips, knees in line with your toes, until your thighs are at least level with the floor. Stand up by pushing the floor away.","Knees caving in, heels lifting, or the chest dropping forward on the way up."],
+"Front squat":["Rest the bar on the front of your shoulders with your elbows high. Feet at shoulder width.","Squat straight down with your chest up and elbows high, as deep as you can. Stand back up.","Dropping the elbows, which lets the bar roll forward and rounds the upper back."],
+"Goblet squat":["Hold one dumbbell or kettlebell against your chest with both hands. Feet at shoulder width, toes turned out a little.","Sit down between your hips with your chest up until your elbows reach the inside of your knees. Stand back up.","Letting the weight pull your chest forward, or the heels lifting."],
+"Bodyweight squat":["Feet at shoulder width, toes turned out a little, arms out in front for balance.","Sit down between your hips until your thighs are at least level with the floor. Stand back up.","Knees caving in or heels lifting off the floor."],
+"Sumo squat":["Take a wide stance with your toes turned out. Hold a dumbbell with both hands in front of your hips.","Lower straight down with your chest up and knees pushed out over your toes. Stand back up.","Letting the knees fall inward instead of tracking over the toes."],
+"Pendulum squat":["Stand on the plate with your shoulders under the pads and your feet at shoulder width.","Unlock it and lower as deep as you can with your heels down. Push back up.","Using too much weight to reach full depth. This machine rewards depth more than load."],
+"Leg press":["Sit with your back and hips flat on the pad. Feet at shoulder width in the middle of the plate.","Lower the plate until your knees are well bent and your hips are still on the pad. Push back up without locking your knees hard.","Going so deep that your lower back rolls off the pad, or doing short reps with too much weight."],
+"Bulgarian split squat (per leg)":["Stand about one long step in front of a bench and rest the top of your back foot on it. Hold dumbbells at your sides.","Lower straight down until your front thigh is about level with the floor. Push up through the front foot.","Standing too close to the bench, which pushes the knee far forward and makes balance hard."],
+"Split squat":["Stand in a long stride, back heel lifted, both feet pointing forward.","Lower straight down until your back knee is just above the floor. Push up through the front foot.","Pushing off the back leg. Most of your weight belongs on the front foot."],
+"Walking lunge":["Stand tall holding dumbbells at your sides.","Take a long step forward and lower until your back knee is just above the floor. Push through the front foot and step into the next lunge.","Taking short steps, which loads the knee more than the hips and thighs."],
+"Dumbbell lunge":["Stand tall holding dumbbells at your sides, feet at hip width.","Step forward and lower until your back knee is just above the floor. Push back to the start through the front foot.","Letting the front knee cave inward or the body tip forward."],
+"Reverse lunge":["Stand tall with your feet at hip width, holding dumbbells if you use them.","Step one foot back and lower until your back knee is just above the floor. Push through the front foot to stand.","Stepping back in a straight line like on a tightrope. Keep your feet hip width apart for balance."],
+"Step-up":["Stand in front of a box or bench at about knee height. Put one whole foot on it.","Stand up on the box using the top leg only. Lower yourself slowly with the same leg.","Pushing off the floor with the bottom foot. The top leg should do the work."],
+"Slow step-downs (3 sec lowering)":["Stand on a low step on one leg, the other foot hanging off the edge.","Bend the standing knee and lower your free heel to the floor over 3 seconds. Tap lightly and stand back up.","Dropping quickly or letting the knee fall inward. The slow lowering is the exercise."],
+"Leg extension":["Set the back pad so your knees line up with the pivot of the machine. Pad on your lower shins.","Straighten your legs fully and squeeze for a moment. Lower slowly.","Kicking the weight up and letting it drop."],
+"Spanish squat hold":["Loop a strong band around a post and behind both knees. Step back until the band is tight.","Sit back as if into a chair with your shins upright, until your thighs are near level with the floor. Hold.","Letting the knees travel forward. The band should hold your shins upright."],
+"Wall sit":["Lean your back against a wall and walk your feet out.","Slide down until your thighs are level with the floor and your knees are over your ankles. Hold.","Resting your hands on your thighs or sitting too high."],
+"Backward sled drag":["Hold the straps or handles of the sled, facing it. Sit back into a quarter squat.","Walk backward with short steps, pushing through the front of your feet and straightening each knee.","Standing upright and pulling with the arms. Stay low and let the thighs work."],
+"Backward incline walk":["Set the treadmill to a slow speed and an incline. Turn around and hold the rails lightly.","Walk backward, reaching back with your toes and pushing through until your knee is straight.","Going too fast. Slow, full steps do more for the knees."],
+"Romanian deadlift":["Stand tall holding the bar at your thighs, feet at hip width, knees slightly bent.","Push your hips back and slide the bar down your legs with a flat back until you feel a strong stretch in the hamstrings. Stand up by driving your hips forward.","Bending the knees more to go lower, or rounding the back. The range ends where the stretch ends."],
+"Dumbbell Romanian deadlift":["Stand tall with a dumbbell in each hand in front of your thighs, knees slightly bent.","Push your hips back and lower the dumbbells close to your legs with a flat back until you feel a strong stretch. Stand up by driving your hips forward.","Letting the dumbbells drift away from your legs, which strains the lower back."],
+"Single-leg Romanian deadlift":["Stand on one leg with a soft knee, a dumbbell in the opposite hand.","Push your hips back and let the free leg rise behind you as your chest lowers, back flat. Stand back up.","Opening the hips to the side. Keep both hip bones facing the floor."],
+"Deadlift":["Stand with the bar over the middle of your feet. Grip it just outside your legs, shins touching the bar, back flat, chest up.","Push the floor away and keep the bar against your legs until you stand tall. Lower it the same way.","Rounding the lower back or jerking the bar off the floor. Tighten up first, then lift."],
+"Sumo deadlift":["Take a wide stance with your toes turned out. Grip the bar inside your knees, back flat, chest up.","Push your knees out and drive the floor apart until you stand tall. Lower it the same way.","Letting the hips shoot up first, which turns it into a stiff-leg lift."],
+"Trap bar deadlift":["Stand in the middle of the bar, feet at hip width. Bend down and grip the handles with a flat back.","Push the floor away and stand tall. Lower it under control.","Rounding the back or letting the knees cave in."],
+"Good morning":["Rest the bar on your upper back. Feet at hip width, knees slightly bent.","Push your hips back and lower your chest with a flat back until you feel a stretch in the hamstrings. Stand back up.","Going heavy early. Rounding the back here is risky, so start light."],
+"Hip thrust":["Sit with your upper back against a bench and the bar over your hips, feet flat and at shoulder width.","Drive through your heels and lift your hips until your body is level from shoulders to knees. Squeeze, then lower.","Arching the lower back at the top instead of finishing with the glutes. Keep your chin tucked and ribs down."],
+"Dumbbell hip thrust":["Sit with your upper back against a bench and a dumbbell on your hips, feet flat and at shoulder width.","Drive through your heels and lift your hips until your body is level from shoulders to knees. Squeeze, then lower.","Arching the lower back at the top. Keep your chin tucked and ribs down."],
+"Glute bridge":["Lie on your back with your knees bent and feet flat, close to your hips.","Push through your heels and lift your hips until your body is straight from shoulders to knees. Squeeze, then lower.","Pushing through the toes, which shifts the work to the thighs."],
+"Single-leg glute bridge":["Lie on your back with one knee bent and that foot flat. Lift the other leg off the floor.","Push through the heel and lift your hips until your body is straight from shoulder to knee. Lower slowly.","Letting one hip drop. Keep your hips level the whole time."],
+"Seated leg curl":["Set the back pad so your knees line up with the pivot. Thigh pad snug, lower pad just above your heels.","Curl your heels under the seat as far as you can. Return slowly until your legs are almost straight.","Letting the weight snap back or lifting your hips off the seat."],
+"Lying leg curl":["Lie face down with your knees just off the edge of the pad and the roller just above your heels.","Curl your heels toward your glutes. Lower slowly until your legs are almost straight.","Lifting the hips off the pad to help the weight up."],
+"Nordic curl":["Kneel on a pad with your ankles held firmly under something solid. Body straight from knees to head.","Lower yourself forward as slowly as you can, then catch yourself with your hands and push back up.","Bending at the hips. Keep the body straight, and expect the lowering to be very hard at first."],
+"Hip abductor machine":["Sit tall with your back on the pad and the pads on the outside of your knees.","Push your knees apart as far as you can. Return slowly.","Letting the weights drop back in, which wastes half the rep."],
+"Hip adductor machine":["Sit tall with the pads on the inside of your knees. Set the start width so you feel a mild stretch.","Squeeze your knees together. Return slowly.","Starting too wide too soon. Increase the stretch over a few weeks."],
+"Cable glute kickback":["Attach an ankle strap to a low pulley. Face the machine, hold it, and lean forward a little.","Kick the strapped leg straight back by squeezing the glute. Return slowly.","Arching the lower back to kick higher. The movement comes from the hip."],
+"Side-lying leg raise":["Lie on your side with your body in one straight line and your bottom knee bent for balance.","Lift the top leg up and slightly back, toes pointing forward. Lower slowly.","Rolling the hips back or turning the toes up, which shifts the work to the front of the hip."],
+"Standing calf raise":["Stand with the balls of your feet on the edge of the step, heels hanging off.","Lower your heels for a full stretch and pause for a second. Rise as high as you can and pause again.","Bouncing through short reps. The pause at the bottom is what makes calves grow."],
+"Seated calf raise":["Sit with the pad on your lower thighs and the balls of your feet on the edge of the plate.","Lower your heels for a full stretch and pause. Rise as high as you can.","Bouncing out of the bottom with too much weight."],
+"Leg press calf raise":["Sit in the leg press with only the balls of your feet on the bottom edge of the plate, legs almost straight.","Let your toes come back for a full stretch, pause, then push the plate away with your toes.","Unlocking the safety catches in this position. Keep them on so the plate cannot fall."],
+"Tibialis raise":["Lean your back against a wall with your feet about one step in front of you, legs straight.","Lift your toes toward your shins as high as you can. Lower slowly.","Standing too close to the wall, which makes it too easy."],
+"Cable crunch":["Kneel facing a high pulley and hold the rope beside your head.","Curl your ribs toward your hips by rounding your back. Return slowly until your abs are stretched.","Sitting back on your heels and pulling with the hips and arms. The hips should not move."],
+"Pallof press":["Set a cable at chest height. Stand side-on to it and hold the handle at your chest with both hands.","Press your hands straight out and hold for a moment without letting your body turn. Bring them back.","Letting the cable rotate your shoulders or hips. Resisting the twist is the exercise."],
+"Cable woodchop":["Set a cable high. Stand side-on and hold the handle with both hands, arms long.","Pull the handle down and across your body to the opposite hip, turning your chest and back foot. Return slowly.","Pulling with the arms only. The turn comes from your trunk and hips."],
+"Hanging leg raise":["Hang from a bar with straight arms and a slight hollow in your body.","Lift your legs until they are at least level with the floor, curling your hips up at the end. Lower slowly.","Swinging. Start each rep from a still hang."],
+"Hanging knee raise":["Hang from a bar with straight arms.","Bring your knees up toward your chest, curling your hips up at the top. Lower slowly.","Swinging, or lifting only the thighs without curling the hips."],
+"Ab wheel rollout":["Kneel on a pad holding the wheel under your shoulders. Tuck your hips and tighten your abs.","Roll forward as far as you can without your lower back sagging. Pull back with your abs.","Letting the lower back arch. Shorten the roll until you can keep it flat."],
+"Plank":["Elbows under your shoulders, forearms on the floor, feet at hip width.","Hold your body in one straight line. Squeeze your glutes and pull your ribs down toward your hips.","Hips sagging or pushed up high. Stop the set when you lose the straight line."],
+"Side plank":["Lie on your side with your elbow under your shoulder and your feet stacked.","Lift your hips until your body is in one straight line and hold. Do both sides.","Letting the hips drop or rolling the chest toward the floor."],
+"Dead bug":["Lie on your back with your arms straight up and your knees bent above your hips. Press your lower back into the floor.","Lower one arm and the opposite leg toward the floor, then return. Switch sides.","Letting the lower back lift off the floor. Move only as far as you can keep it down."],
+"Farmer's carry":["Stand between two heavy dumbbells or kettlebells. Pick them up with a flat back.","Walk with short, steady steps, standing tall with your shoulders back.","Leaning to one side or letting the shoulders round forward."],
+"Neck flexion/extension (band)":["Loop a light band around your head and anchor it at head height. Sit or stand tall.","Nod your head slowly against the band, then return. Turn around to train the other direction.","Using a heavy band or moving fast. The neck needs light, slow work."]
 };
+const HOWTO = {};
+Object.keys(HOW_TIP).forEach((n) => {
+  const c = HOW_TIP[n];
+  HOWTO[slug(n)] = { title: n.replace(/ \(per (leg|arm)\)$/, ""), vid: HOW_VID[slug(n)] || "", vertical: true, start: 0, cues: [["Setup", c[0]], ["Movement", c[1]], ["Common mistake", c[2]]] };
+});
+function howFor(slg) { return HOWTO[slg] || HOWTO[String(slg).replace(/-per-(leg|arm)$/, "")] || null; }
 
 function openHow(slg) {
-  const h = HOWTO[slg];
+  const h = howFor(slg);
   if (!h) return;
   const yt = (h.vertical ? "https://www.youtube.com/shorts/" : "https://www.youtube.com/watch?v=") + h.vid;
   const cues = h.cues.map((c) => `<div class="cue"><b>${esc(c[0])}</b><p>${esc(c[1])}</p></div>`).join("");
   document.getElementById("sheet").innerHTML =
     `<div class="sheet-bg" data-sheetbg="1"><div class="sheet" role="dialog" aria-modal="true" aria-label="How to ${esc(h.title)}">` +
     `<div class="sheet-head"><h3>${esc(h.title)}</h3><button type="button" class="sheet-x" data-sheetx="1" aria-label="Close">\u00d7</button></div>` +
-    `<div class="vid${h.vertical ? " vert" : ""}" id="vidbox"><button type="button" class="vplay" data-howplay="${esc(slg)}" aria-label="Play the demo video"><span class="circle"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>Play demo</button></div>` +
-    `<a class="ytlink" href="${esc(yt)}" target="_blank" rel="noopener noreferrer">Open on YouTube</a>` +
+    (!h.vid ? "" : `<div class="vid${h.vertical ? " vert" : ""}" id="vidbox"><button type="button" class="vplay" data-howplay="${esc(slg)}" aria-label="Play the demo video"><span class="circle"><svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>Play demo</button></div>` +
+    `<a class="ytlink" href="${esc(yt)}" target="_blank" rel="noopener noreferrer">Open on YouTube</a>`) +
     cues +
     `<p class="safe">General guidance, not medical advice. Start light, and stop if you feel sharp pain. Use a spotter or safety arms with heavy weights.</p>` +
     `</div></div>`;
@@ -4010,10 +4202,10 @@ function closeHow() {
   document.body.style.overflow = "";
 }
 function playHow(slg) {
-  const h = HOWTO[slg];
+  const h = howFor(slg);
   const box = document.getElementById("vidbox");
   if (!h || !box) return;
-  const src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(h.vid) + "?autoplay=1&playsinline=1&rel=0&modestbranding=1" + (h.start ? "&start=" + h.start : "");
+  const src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(h.vid) + "?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=" + encodeURIComponent(h.vid) + (h.start ? "&start=" + h.start : "");
   box.innerHTML = `<iframe src="${src}" title="${esc(h.title)} demo video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
 }
 document.getElementById("sheet").addEventListener("click", (e) => {
@@ -4446,7 +4638,7 @@ function openFocus(slg) {
   const kg = parseFloat(state.weights[slg]);
   focus = { slg, sel: -1, kg: kg > 0 ? kg : null, extra: 0 };
 }
-function todaySets(slg) { const ex = entryOn(slg, entryDate()); return (ex && ex.sets) || []; }
+function todaySets(slg) { const ex = entryOn(slg, entryDate(slg)); return (ex && ex.sets) || []; }
 function planCount(it) { const pr = planRange(it.s); return pr ? pr.sets : plannedSets(it.s) || 3; }
 function planTop(it) {
   const ps = planSecs(it.s);
@@ -4457,7 +4649,7 @@ function planTop(it) {
   return m ? Number(m[2] || m[1]) : 10;
 }
 function lastEntry(slg) {
-  const h = state.history[slg], d = entryDate();
+  const h = state.history[slg], d = entryDate(slg);
   const prev = h ? h.e.filter((x) => x.d < d && (x.kg > 0 || x.sets)) : [];
   return prev.length ? prev[prev.length - 1] : null;
 }
@@ -4502,6 +4694,150 @@ function setFocusWeight(kg) {
   if (focus.sel >= 0 && sets[focus.sel]) recordSet(focus.slg, it.n, focus.sel, "kg", txt);
   else if (!sets.length) recordWeight(focus.slg, it.n, txt);
 }
+/* ---------- Hold timer and rest timer ---------- */
+let holdRun = null; // { slg, t0, goal, rang }
+let rest = null; // { until, total, slg } while counting, { done } for a moment after
+let tickId = 0, actx = null, wakeLock = null;
+const REST_KEY = "cadence:rest";
+let restPref = {};
+try { restPref = JSON.parse(localStorage.getItem(REST_KEY) || "{}") || {}; } catch (e) {}
+function clock(t) { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); }
+// Sound needs a tap first, so it is switched on by the tap that logs a set or starts the timer.
+function armSound() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return;
+    actx = actx || new A();
+    if (actx.state === "suspended") actx.resume();
+  } catch (e) {}
+}
+function beep(n) {
+  try { if (navigator.vibrate) navigator.vibrate(n > 1 ? [160, 90, 160] : 160); } catch (e) {}
+  if (!actx) return;
+  try {
+    const t = actx.currentTime;
+    for (let i = 0; i < n; i++) {
+      const o = actx.createOscillator(), g = actx.createGain(), at = t + i * 0.26;
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.3, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+      o.connect(g); g.connect(actx.destination);
+      o.start(at); o.stop(at + 0.22);
+    }
+  } catch (e) {}
+}
+async function keepAwake() {
+  try {
+    if (!navigator.wakeLock || wakeLock) return;
+    const w = await navigator.wakeLock.request("screen");
+    wakeLock = w;
+    w.addEventListener("release", () => { if (wakeLock === w) wakeLock = null; });
+  } catch (e) {}
+}
+function letSleep() {
+  if (holdRun || (rest && rest.until)) return;
+  try { if (wakeLock) wakeLock.release(); } catch (e) {}
+  wakeLock = null;
+}
+// Rest between sets: longer for the big lifts, shorter for small ones. A change made with the buttons is remembered for that exercise.
+function restFor(it) {
+  const p = Number(restPref[slug(it.n)]);
+  if (p >= 15) return p;
+  if (isTimed(it)) return 60;
+  const mv = MOVEMENT[it.n] || MOVEMENT[sideBase(it.n)] || "";
+  if (mv === "squat" || mv === "hinge") return planTop(it) <= 6 ? 180 : 150;
+  if (/press|pull|row|lunge|hip thrust/.test(mv)) return 120;
+  if (/^core/.test(mv)) return 60;
+  return mv ? 90 : 120;
+}
+function startRest(it) {
+  if (state.restOff) return;
+  const sec = restFor(it);
+  rest = { until: Date.now() + sec * 1000, total: sec, slg: slug(it.n) };
+  keepAwake(); startTick();
+}
+function changeRest(by) {
+  if (!rest || !rest.until) return;
+  const left = (rest.until - Date.now()) / 1000;
+  if (by < 0 && left + by < 5) { rest = null; letSleep(); return; }
+  rest.until += by * 1000;
+  rest.total = Math.min(600, Math.max(15, rest.total + by));
+  restPref[rest.slg] = rest.total;
+  try { localStorage.setItem(REST_KEY, JSON.stringify(restPref)); } catch (e) {}
+}
+function restHtml() {
+  if (!rest) return "";
+  if (rest.done) return `<div class="rest end" id="restbar"><span>Rest done</span></div>`;
+  const left = Math.max(0, (rest.until - Date.now()) / 1000);
+  return `<div class="rest" id="restbar" role="timer" aria-label="Rest timer"><span>Rest</span><b id="restT">${clock(Math.ceil(left))}</b>` +
+    `<button type="button" class="rb" data-frest="-30" aria-label="30 seconds less rest">${ico("minus")}</button><button type="button" class="rb" data-frest="30" aria-label="30 seconds more rest">${ico("plus")}</button>` +
+    `<button type="button" data-frest="skip">Skip</button><i id="restP" style="width:${Math.min(100, (100 * left) / rest.total).toFixed(1)}%"></i></div>`;
+}
+function startHold() {
+  const it = focusItem();
+  if (!it || holdRun) return;
+  armSound();
+  rest = null;
+  holdRun = { slg: focus.slg, t0: Date.now(), goal: focusSec(it), rang: false };
+  focus.sel = -1;
+  keepAwake(); startTick();
+}
+function stopHold(log) {
+  const h = holdRun, it = focusItem();
+  holdRun = null;
+  if (!h) return;
+  letSleep();
+  if (!log || !it || focus.slg !== h.slg) return;
+  const t = Math.floor((Date.now() - h.t0) / 1000); // the same number the clock showed
+  if (t < 3) { showToast("Too short to log."); return; }
+  focus.sec = 0;
+  logSet(it, Math.min(999, t));
+}
+function tickTimers() {
+  const now = Date.now();
+  if (holdRun) {
+    const t = (now - holdRun.t0) / 1000, el = document.getElementById("tclock");
+    if (el) el.textContent = clock(Math.floor(t));
+    if (!holdRun.rang && t >= holdRun.goal) {
+      holdRun.rang = true; beep(2);
+      const g = document.getElementById("tgoal");
+      if (g) g.textContent = "Target reached";
+    }
+  }
+  if (rest && rest.until) {
+    const left = (rest.until - now) / 1000;
+    if (left <= 0) {
+      if (left > -3) beep(2); // not when the phone was put away and opened again much later
+      rest = { done: now };
+      letSleep();
+      const box = document.getElementById("restbar");
+      if (box) { box.className = "rest end"; box.textContent = ""; const sp = document.createElement("span"); sp.textContent = "Rest done"; box.appendChild(sp); }
+    } else {
+      const el = document.getElementById("restT"), bar = document.getElementById("restP");
+      if (el) el.textContent = clock(Math.ceil(left));
+      if (bar) bar.style.width = Math.min(100, (100 * left) / rest.total).toFixed(1) + "%";
+    }
+  } else if (rest && rest.done && now - rest.done > 4000) {
+    rest = null;
+    const box = document.getElementById("restbar");
+    if (box) box.remove();
+  }
+  if (!holdRun && !rest) { clearInterval(tickId); tickId = 0; }
+}
+function startTick() { if (!tickId) tickId = setInterval(tickTimers, 250); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && (holdRun || (rest && rest.until))) keepAwake(); });
+// Logs the next set, ticks the exercise when the plan is complete, and starts the rest.
+function logSet(it, reps) {
+  const n = todaySets(focus.slg).length, kg = focus.kg, sid = getSid(selected);
+  if (kg) recordSet(focus.slg, it.n, n, "kg", String(toU(kg)));
+  recordSet(focus.slg, it.n, n, "reps", String(reps));
+  focus.sel = -1;
+  const full = n + 1 >= planCount(it);
+  if (full) state.done[doneKey(sid, it)] = true;
+  if (!full || focusItems().some((x) => !x.opt && !state.done[doneKey(sid, x)])) startRest(it);
+  save();
+}
 function tapSet(i) {
   const it = focusItem();
   if (!it) return;
@@ -4512,13 +4848,9 @@ function tapSet(i) {
     if (focus.sel >= 0 && sets[i].reps) focus.sec = sets[i].reps;
     render(); return;
   }
-  const n = sets.length; // sets fill in order
-  const kg = focus.kg;
-  if (kg) recordSet(focus.slg, it.n, n, "kg", String(toU(kg)));
-  recordSet(focus.slg, it.n, n, "reps", String(isTimed(it) && HOLD.test(it.n) ? focusSec(it) : targetReps(it, n)));
-  focus.sel = -1;
-  if (n + 1 >= planCount(it)) state.done[doneKey(getSid(selected), it)] = true;
-  save(); render();
+  armSound();
+  logSet(it, isTimed(it) && HOLD.test(it.n) ? focusSec(it) : targetReps(it, sets.length)); // sets fill in order
+  render();
 }
 // The time shown for a hold: the selected set, or what the next tap will log.
 function focusSec(it) {
@@ -4541,7 +4873,7 @@ function focusReps(by) {
   render();
 }
 function clearFocusSet() {
-  const d = entryDate(), ex = entryOn(focus.slg, d);
+  const d = entryDate(focus.slg), ex = entryOn(focus.slg, d);
   if (!ex || !ex.sets || focus.sel < 0) return;
   ex.sets.splice(focus.sel, 1);
   focus.sel = -1;
@@ -4576,32 +4908,38 @@ function focusView() {
   const others = items.some((x) => !x.opt && slug(x.n) !== slg && !state.done[doneKey(sid, x)]);
   const l = lastEntry(slg);
   const lr = l ? (l.sets || []).map((s) => s.reps).filter(Boolean) : [];
-  const timed = isTimed(it), hold = timed && HOLD.test(it.n);
+  const timed = isTimed(it), hold = timed && HOLD.test(it.n), hw = howFor(slg);
+  const running = hold && !!holdRun && holdRun.slg === slg;
   const tgt = (i) => (hold ? focusSec(it) : targetReps(it, i)), show = (r) => (!timed ? r : r < 60 ? r + "s" : Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0"));
   const last = l && timed && lr.length ? "Last " + (l.kg > 0 ? fmtGym(l.kg) + " " + gymUnit() + " for " : "") + fmtSecs(lr) : l ? `Last ${l.kg > 0 ? fmtGym(l.kg) + " " + gymUnit() : "bodyweight"}${lr.length ? " x " + lr.join(", ") : ""}` : "";
   const nm = sideBase(it.n) || it.n;
-  let html = `<div class="fc"><header class="pg">${iconBtn("down", "Close", 'data-fclose="1"')}<span class="segs">${segs}</span>${HOWTO[slg] ? iconBtn("play", "How to", `data-how="${esc(slg)}"`) : iconBtn("edit", "Edit this day", 'data-fedit="1"')}</header>` +
-    `<div class="fgx"><button type="button" class="ib" data-fmove="-1" aria-label="Previous exercise"${items[0].n === it.n ? " disabled" : ""}>${ico("back")}</button>${figure(it.n, true) || `<span class="nofig">${KIND_ICON.gym}</span>`}<button type="button" class="ib" data-fmove="1" aria-label="Next exercise"${items[items.length - 1].n === it.n ? " disabled" : ""}>${ico("next")}</button></div>` +
+  let html = `<div class="fc"><header class="pg">${iconBtn("down", "Close", 'data-fclose="1"')}<span class="segs">${segs}</span><span class="pgr">${hw ? iconBtn(hw.vid ? "play" : "info", hw.vid ? "How to do it, with video" : "How to do it", `data-how="${esc(slg)}"`) : ""}${running ? "" : iconBtn("edit", "Edit this day", 'data-fedit="1"')}</span></header>` +
+    `<div class="fgx"><button type="button" class="ib" data-fmove="-1" aria-label="Previous exercise"${running || items[0].n === it.n ? " disabled" : ""}>${ico("back")}</button>${figure(it.n, true) || `<span class="nofig">${KIND_ICON.gym}</span>`}<button type="button" class="ib" data-fmove="1" aria-label="Next exercise"${running || items[items.length - 1].n === it.n ? " disabled" : ""}>${ico("next")}</button></div>` +
     `<h2>${esc(nm)}</h2><p class="pl">${esc(it.s)}${it.alt ? `<br>or ${esc(it.alt)}` : ""}</p>${sideToggle(it.n)}`;
   if (!it.opt) {
     const w = focus.kg ? fmtGym(focus.kg) : "";
     const sc = hold ? focusSec(it) : 0, big = sc < 60 ? String(sc) : Math.floor(sc / 60) + ":" + String(sc % 60).padStart(2, "0");
-    html += (hold
+    html += (running
+      ? `<div class="fw run"><span class="tclock" id="tclock" role="timer" aria-label="Time held">${clock(Math.floor((Date.now() - holdRun.t0) / 1000))}</span></div>`
+      : hold
       ? `<div class="fw"><button type="button" class="rb" data-fsec="-1" aria-label="Less time">${ico("minus")}</button>` +
         `<label><input type="text" enterkeyhint="done" autocomplete="off" inputmode="${sc < 60 ? "numeric" : "text"}" data-fsecin="1" value="${big}" aria-label="Time in seconds, or minutes:seconds" style="width:${Math.max(2, big.length) * 0.43 + 0.12}em"><span class="un">${sc < 60 ? "sec" : "min"}</span></label>` +
         `<button type="button" class="rb" data-fsec="1" aria-label="More time">${ico("plus")}</button></div>`
       : `<div class="fw"><button type="button" class="rb" data-fadj="-1" aria-label="Less weight">${ico("minus")}</button>` +
       `<label><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-fweight="1" value="${esc(w)}" placeholder="0" aria-label="Weight in ${gymUnit()}" style="width:${Math.max(2, w.length) * 0.43 + 0.12}em"><span class="un">${gymUnit()}<button type="button" id="fother" data-funit="1" aria-label="Switch to ${gymUnit() === "lb" ? "kg" : "lb"} for this workout">${otherUnit(focus.kg)}</button></span></label>` +
       `<button type="button" class="rb" data-fadj="1" aria-label="More weight">${ico("plus")}</button></div>`) +
-      `<p class="pl">${focus.sel >= 0 ? "Set " + (focus.sel + 1) : last}</p>${nudgeFor(it, slg)}<div class="fs${timed ? " tm" : ""}">`;
+      (running ? `<p class="pl" id="tgoal">${holdRun.rang ? "Target reached" : "Target " + fmtSec(holdRun.goal)}</p><button type="button" class="btn tbtn" data-ftimer="stop">Stop and log</button>`
+        : `<p class="pl">${focus.sel >= 0 ? "Set " + (focus.sel + 1) : last}</p>${nudgeFor(it, slg)}` + (hold ? `<button type="button" class="btn2 tbtn" data-ftimer="start">${ico("play")}Start timer</button>` : "")) +
+      `<div class="fs${timed ? " tm" : ""}">`;
     for (let i = 0; i < n; i++) {
       const s = sets[i];
-      html += `<button type="button" class="${s ? "on" : ""}${focus.sel === i ? " sel" : ""}" data-fset="${i}" aria-pressed="${!!s}" aria-label="Set ${i + 1}, ${s ? (timed ? fmtSec(s.reps || 0) : (s.reps || 0) + " reps") + " logged" : timed ? fmtSec(tgt(i)) : tgt(i) + " reps"}">${s ? (s.reps ? show(s.reps) : "-") : show(tgt(i))}</button>`;
+      html += `<button type="button" class="${s ? "on" : ""}${focus.sel === i ? " sel" : ""}" data-fset="${i}"${running ? " disabled" : ""} aria-pressed="${!!s}" aria-label="Set ${i + 1}, ${s ? (timed ? fmtSec(s.reps || 0) : (s.reps || 0) + " reps") + " logged" : timed ? fmtSec(tgt(i)) : tgt(i) + " reps"}">${s ? (s.reps ? show(s.reps) : "-") : show(tgt(i))}</button>`;
     }
-    html += `<button type="button" class="add1" data-faddset="1" aria-label="Add a set">${ico("plus")}</button></div>`;
+    html += (running ? "" : `<button type="button" class="add1" data-faddset="1" aria-label="Add a set">${ico("plus")}</button>`) + `</div>`;
     if (focus.sel >= 0 && sets[focus.sel]) html += hold ? `<div class="fr"><button type="button" class="link" data-fclear="1">Clear set</button></div>` : `<div class="fr"><button type="button" class="rb sm" data-freps="-1" aria-label="Fewer reps">${ico("minus")}</button><b>${timed ? fmtSec(sets[focus.sel].reps || 0) : (sets[focus.sel].reps || 0) + " reps"}</b><button type="button" class="rb sm" data-freps="1" aria-label="More reps">${ico("plus")}</button><button type="button" class="link" data-fclear="1">Clear set</button></div>`;
   }
-  return html + `<button type="button" class="btn gbtn fd" data-fdone="1">${isDone ? (others ? "Next exercise" : "Finish") : "Done"}</button></div>`;
+  if (running) return html + `</div>`;
+  return html + restHtml() + `<button type="button" class="btn gbtn fd" data-fdone="1">${isDone ? (others ? "Next exercise" : "Finish") : "Done"}</button></div>`;
 }
 function focusClick(e) {
   const hit = (a) => e.target.closest("[data-" + a + "]");
@@ -4613,8 +4951,12 @@ function focusClick(e) {
   if ((b = hit("page"))) { runSel = null; pview = b.dataset.page; histKey = b.dataset.hk || ""; pendingDel = ""; render(); window.scrollTo(0, 0); return true; }
   if ((b = hit("fam"))) { const x = b.parentNode.scrollLeft; progCatSel = b.dataset.fam; render(); const f = document.querySelector(".pf"); if (f) f.scrollLeft = x; return true; }
   if ((b = hit("unit"))) { state.wunit = b.dataset.unit === "lb" ? "lb" : "kg"; save(); render(); return true; }
+  if ((b = hit("restset"))) { state.restOff = b.dataset.restset === "off"; if (state.restOff) { rest = null; letSleep(); } save(); render(); return true; }
   if (!focus) return false;
-  if (hit("fclose")) { focus = null; render(); return true; }
+  if ((b = hit("ftimer"))) { if (b.dataset.ftimer === "start") startHold(); else stopHold(true); render(); return true; }
+  if ((b = hit("frest"))) { if (b.dataset.frest === "skip") { rest = null; letSleep(); } else changeRest(Number(b.dataset.frest)); render(); return true; }
+  if (hit("fclose")) { stopHold(false); focus = null; render(); return true; }
+  if (holdRun) return true; // nothing else moves while a hold is being timed
   if (hit("fedit")) { focus = null; customIdx = -1; editing = true; editScope = "week"; editNote = ""; render(); window.scrollTo(0, 0); return true; }
   if ((b = hit("fmove"))) { moveFocus(Number(b.dataset.fmove)); return true; }
   if ((b = hit("fadj"))) {
@@ -4633,7 +4975,7 @@ function focusClick(e) {
 let touchX = null, touchY = 0;
 $app.addEventListener("touchstart", (e) => { touchX = focus && e.touches.length === 1 && e.target.tagName !== "INPUT" ? e.touches[0].clientX : null; touchY = e.touches[0].clientY; }, { passive: true });
 $app.addEventListener("touchend", (e) => {
-  if (touchX === null || !focus) return;
+  if (touchX === null || !focus || holdRun) return;
   const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
   touchX = null;
   if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) moveFocus(dx < 0 ? 1 : -1);
@@ -4741,6 +5083,8 @@ function dayHead(s, sid, c, prog) {
   const ds = weekDays()[selected].ds;
   let sub = "", art = "";
   if (s.kind === "gym") {
+    const early = getItems(sid).map((i) => earlyOf(slug(i.n), ds)).filter(Boolean).sort()[0];
+    if (early) sub = "Done early, on " + new Date(early + "T00:00:00").toLocaleDateString("en", { weekday: "long" });
     if (c.total) art = ring(c.done, c.total, { text: c.done + "/" + c.total, aria: c.done + " of " + c.total + " exercises done", tick: true });
   } else if (s.kind === "run") {
     const km = weekStats().runKm;
@@ -4779,7 +5123,7 @@ function exRow(it, sid) {
   const slg = slug(it.n), dk = doneKey(sid, it), isDone = !!state.done[dk];
   const wkg = parseFloat(state.weights[slg]);
   const w = isFinite(wkg) && wkg > 0 ? fmtU(wkg) : "";
-  const ex = entryOn(slg, dayDate(selected)), logged = (ex && ex.sets ? ex.sets.length : 0);
+  const ex = entryOn(slg, earlyOf(slg) || dayDate(selected)), logged = (ex && ex.sets ? ex.sets.length : 0);
   const n = Math.min(8, Math.max(planCount(it), logged));
   let bars = "";
   for (let i = 0; i < n; i++) bars += `<i${isDone || i < logged ? ' class="on"' : ""}></i>`;
@@ -5085,14 +5429,16 @@ $app.addEventListener("change", (e) => {
   const wbox = wrow ? wrow.querySelector("[data-weight]") : null;
   if (!cb.checked) {
     delete state.done[key];
-    const ds = entryDate();
     const slg0 = wbox ? wbox.dataset.weight : "";
+    const ds = entryDate(slg0);
     const nm0 = wbox ? wbox.dataset.wname : "";
-    const removed = wbox && dayDate(selected) === ds ? removeEntry(slg0, ds) : null;
+    const wasEarly = earlyOf(slg0), dsel = dayDate(selected);
+    const removed = wbox && (dsel === ds || wasEarly) ? removeEntry(slg0, ds) : null;
     save();
     if (removed) {
       showToast("Removed " + nm0 + " from " + fmtDate(ds) + " in History.", () => {
         restoreEntry(slg0, nm0, removed);
+        if (wasEarly) { state.early = state.early || {}; state.early[dsel + "|" + slg0] = wasEarly; }
         state.done[key] = true;
         save(); render();
       });
@@ -5176,7 +5522,7 @@ function same(a, b) {
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]));
 }
-const LIST_KEY = { runs: "id", combat: "id", customPrograms: "id", body: "w", e: "d" };
+const LIST_KEY = { runs: "id", combat: "id", customPrograms: "id", body: "id", e: "d" };
 const WHOLE = { wk: 1, lastInsight: 1, lastRunCoach: 1, weeklySummary: 1, customPrograms: 1 };
 function isObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function merge3(base, loc, rem, name, parent) {
@@ -5191,7 +5537,7 @@ function merge3(base, loc, rem, name, parent) {
       const v = merge3(b.get(k), l.get(k), r.get(k), "", name);
       if (v !== undefined) out.push(v);
     });
-    const by = name === "runs" || name === "combat" ? "id" : "d";
+    const by = name === "runs" || name === "combat" || name === "body" ? "id" : "d";
     return out.sort((p, q) => (p[by] < q[by] ? -1 : p[by] > q[by] ? 1 : 0));
   }
   // one custom program or one week overlay is kept whole, never mixed
@@ -5250,6 +5596,10 @@ function normalizeState(b) {
   if (b.custom.wk && (typeof b.custom.wk !== "object" || !b.custom.wk.d || !b.custom.wk.t)) delete b.custom.wk;
   migrateDone(b);
   pruneDone(b);
+  pruneEarly(b);
+  b.body = b.body.filter((x) => x && typeof x.d === "string" && x.kg > 0);
+  b.body.forEach((x) => { if (!x.id) x.id = x.d + (x.t ? "T" + x.t : ""); if (!x.w) x.w = wkOf(x.d); });
+  b.body.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   migrateLegacy(b);
   return b;
 }
