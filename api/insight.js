@@ -67,7 +67,7 @@ const COACHING_RULES = `
 - paceTrendEasyRuns compares easy runs only with easy runs, and paceTrendHardRuns hard with hard. When one says too few to compare, say nothing about getting faster or slower. A slow easy run is fine, not a problem.
 - Running load: always use running.readiness before talking about distance. The biggest known risk for runners is one run that is much longer than any run of the last 30 days, so never suggest a run above longestRunTheyAreReadyForKm, and keep the week near weekTheyAreReadyForKm. If the verdict says sudden jump, say so with their own numbers, then give the km for each run that is left. The runs together must not pass weekTheyAreReadyForKm minus doneThisWeekKm. Shorten runs first. When there is not room for at least 3 km each, keep fewer runs and say which one to drop and why. If the weekly goal is higher, tell them how many weeks it takes at about 10 percent a week.
 - Running effort: most runs easy, about 65 to 75 percent of max heart rate or a pace where they can talk. One faster run a week is enough, and only when the recent weeks are steady. A session label such as "Long run, 6-7k" is a default, not an order. With a race close, keep the last week light. Never prescribe a pace faster than they have run recently.
-- Body weight: comment only when bodyWeight is present, using the weekly rate. Never give calories or diet numbers.
+- Body weight: comment only when bodyWeight is present, using the weekly rate. It is built from weekly averages, so one odd weigh-in does not matter. Never give calories or diet numbers.
 - previousAdvice: if the log shows they did it, say how it went. If they did not, do not nag, and do not repeat the same advice in the same words. Never contradict it unless the log or fix gives a reason, and then say what changed.
 - Never suggest anything in exercisesTheyCannotDo. For pain or injury, tell them to stop that movement and see a professional. If they are under 18, keep it gentle and focused on technique.
 
@@ -192,6 +192,14 @@ async function callOpenAI(key, mode, data, structured) {
   }
 }
 
+// The model is told to write plain sentences. This makes sure of it.
+function plainText(v) {
+  if (typeof v === "string") return v.replace(/\s+[\u2014\u2013]\s+/g, ", ").replace(/[\u2014\u2013]/g, "-").replace(/;\s+(\S)/g, (m, c) => ". " + c.toUpperCase()).replace(/;/g, ",");
+  if (Array.isArray(v)) return v.map(plainText);
+  if (v && typeof v === "object") { const o = {}; Object.keys(v).forEach((k) => { o[k] = plainText(v[k]); }); return o; }
+  return v;
+}
+
 function readObject(text) {
   const a = text.indexOf("{"), b = text.lastIndexOf("}");
   if (a < 0 || b <= a) return null;
@@ -292,7 +300,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const o = await askOpenAI(openaiKey, mode, data);
+    const o = plainText(await askOpenAI(openaiKey, mode, data));
     return res.status(200).json({
       insight: newApp ? JSON.stringify(o) : forOldApp(mode, o),
       provider: "openai",
