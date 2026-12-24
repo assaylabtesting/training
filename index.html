@@ -762,6 +762,7 @@ h3{font-size:17px;margin:20px 0 4px}
 .fc .rest+.fd{margin-top:10px}
 .fc:has(.rest) .fs:nth-last-of-type(2){margin-bottom:22px}
 .hd.cap{margin-top:2px}
+@media (max-height:720px){.fgx{flex-basis:84px;min-height:84px}}
 @media (prefers-reduced-motion:reduce){.rest i{transition:none}}
 </style>
 </head>
@@ -1933,7 +1934,8 @@ function lentOut(slg, ds) {
 function pruneEarly(st) {
   if (!st.early || typeof st.early !== "object") { delete st.early; return; }
   const cur = weekKey();
-  Object.keys(st.early).forEach((k) => { if (wkOf(k.slice(0, 10)) !== cur) delete st.early[k]; });
+  const day = /^\d{4}-\d\d-\d\d$/;
+  Object.keys(st.early).forEach((k) => { if (!day.test(k.slice(0, 10)) || !day.test(st.early[k]) || wkOf(k.slice(0, 10)) !== cur) delete st.early[k]; });
   if (!Object.keys(st.early).length) delete st.early;
 }
 
@@ -2443,6 +2445,7 @@ function chart(pts, cls, fmt, opt) {
     const rank = (i) => (i === pts.length - 1 ? 0 : i === 0 ? 1 : pts[i].kg === hi || pts[i].kg === lo ? 2 : 3);
     pts.map((_, i) => i).sort((p, q) => rank(p) - rank(q) || p - q).forEach((i) => {
       const p = pts[i], x = X(ts[i]), txt = String(f(p.kg)), w = txt.length * 6.4 + 2;
+      if (x <= L + 1 && ticks.some((v) => String(f(v)) === txt && Math.abs(Y(v) - Y(p.kg)) < 9)) return;
       const anc = x < L + 22 ? "start" : (x > W - R - 22 ? "end" : "middle");
       const left = anc === "start" ? x : anc === "end" ? x - w : x - w / 2;
       const pv = i > 0 ? pts[i - 1].kg : null, nx = i < pts.length - 1 ? pts[i + 1].kg : null;
@@ -4731,6 +4734,8 @@ async function keepAwake() {
   try {
     if (!navigator.wakeLock || wakeLock) return;
     const w = await navigator.wakeLock.request("screen");
+    if (!holdRun && !(rest && rest.until)) { w.release(); return; }
+    if (wakeLock) { w.release(); return; }
     wakeLock = w;
     w.addEventListener("release", () => { if (wakeLock === w) wakeLock = null; });
   } catch (e) {}
@@ -4761,8 +4766,9 @@ function changeRest(by) {
   if (!rest || !rest.until) return;
   const left = (rest.until - Date.now()) / 1000;
   if (by < 0 && left + by < 5) { rest = null; letSleep(); return; }
-  rest.until += by * 1000;
-  rest.total = Math.min(600, Math.max(15, rest.total + by));
+  const total = Math.min(600, Math.max(15, rest.total + by));
+  rest.until += (total - rest.total) * 1000;
+  rest.total = total;
   restPref[rest.slg] = rest.total;
   try { localStorage.setItem(REST_KEY, JSON.stringify(restPref)); } catch (e) {}
 }
@@ -5084,7 +5090,7 @@ function dayHead(s, sid, c, prog) {
   let sub = "", art = "";
   if (s.kind === "gym") {
     const early = getItems(sid).map((i) => earlyOf(slug(i.n), ds)).filter(Boolean).sort()[0];
-    if (early) sub = "Done early, on " + new Date(early + "T00:00:00").toLocaleDateString("en", { weekday: "long" });
+    if (early) sub = "Logged early, on " + new Date(early + "T00:00:00").toLocaleDateString("en", { weekday: "long" });
     if (c.total) art = ring(c.done, c.total, { text: c.done + "/" + c.total, aria: c.done + " of " + c.total + " exercises done", tick: true });
   } else if (s.kind === "run") {
     const km = weekStats().runKm;
@@ -5163,6 +5169,7 @@ function render() {
     return;
   }
   if (focus && !focusItem()) focus = null;
+  if (holdRun && (!focus || focus.slg !== holdRun.slg)) { holdRun = null; letSleep(); }
   if (focus) { document.body.classList.add("infocus"); $app.innerHTML = focusView(); return; }
   document.body.classList.remove("infocus");
 
@@ -5597,8 +5604,13 @@ function normalizeState(b) {
   migrateDone(b);
   pruneDone(b);
   pruneEarly(b);
-  b.body = b.body.filter((x) => x && typeof x.d === "string" && x.kg > 0);
-  b.body.forEach((x) => { if (!x.id) x.id = x.d + (x.t ? "T" + x.t : ""); if (!x.w) x.w = wkOf(x.d); });
+  const isDay = (v) => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v);
+  b.body = b.body.filter((x) => x && isDay(x.d) && typeof x.kg === "number" && x.kg > 0 && x.kg < 1000);
+  b.body.forEach((x) => {
+    if (x.t !== undefined && !(typeof x.t === "string" && /^\d\d:\d\d$/.test(x.t))) delete x.t;
+    x.id = x.d + (x.t ? "T" + x.t : "");
+    if (!isDay(x.w)) x.w = wkOf(x.d);
+  });
   b.body.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   migrateLegacy(b);
   return b;
