@@ -644,7 +644,7 @@ h3{font-size:17px;margin:20px 0 4px}
 .aw{display:flex;gap:9px;margin:6px 0 10px;padding:11px 12px;border-radius:12px;background:var(--bg);font-size:13.5px;line-height:1.4}
 .aw svg{width:17px;height:17px;flex:none;margin-top:1px}
 .hcard .ah{margin:0 0 6px}
-.hcard .fold{margin-top:4px}
+.hcard .fold{margin-top:14px}
 .hcard .fold p{margin:0 0 6px}
 .aie h3{margin:0 0 10px;font-size:19px}
 .aie .sides{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:0 0 6px;background:var(--bg)}
@@ -768,6 +768,18 @@ h3{font-size:17px;margin:20px 0 4px}
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<script>
+addEventListener("load", function () {
+  setTimeout(function () {
+    var a = document.getElementById("app");
+    if (!a || window.appUp || a.childElementCount) { try { sessionStorage.removeItem("cadence:retry"); } catch (e) {} return; }
+    var again = false;
+    try { again = !sessionStorage.getItem("cadence:retry"); sessionStorage.setItem("cadence:retry", "1"); } catch (e) {}
+    if (again) { location.reload(); return; }
+    a.innerHTML = '<section class="hcard"><h3 class="hn">The app could not open</h3><p class="hint">Your data is safe. Check your connection, then try again.</p><button type="button" class="btn gbtn" onclick="location.reload()">Try again</button></section>';
+  }, 2500);
+});
+</script>
 <div id="sheet"></div>
 <div id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -1652,8 +1664,10 @@ function load() {
   migrateLegacy(base);
   return base;
 }
+let started = false; // true once the whole script has loaded
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  if (!started) return; // the first full draw saves again when there is something to send
   if (typeof user !== "undefined" && user) { setDirty(true); schedulePush(); }
   else if (typeof knownOwner === "function" && knownOwner()) setDirty(true); // signed-in device, login not loaded yet
 }
@@ -2966,10 +2980,20 @@ function liftTrend(es) {
   return "early";
 }
 function daysAgo(ds) { return Math.round((new Date(ymd(new Date()) + "T00:00:00") - new Date(ds + "T00:00:00")) / 864e5); }
-function roundLoad(kg) { return unitW() === "lb" ? (Math.round((kg * LB) / 2.5) * 2.5) / LB : Math.round(kg * 2) / 2; }
 /* The next target for a lift. The app's hint on the workout screen and the AI both use this one rule:
    every planned set at the top of the range means more weight, otherwise the same weight for more reps. */
-const loadDown = (kg) => (unitW() === "lb" || kg < 20 ? roundLoad(kg) : Math.round(kg / 2.5) * 2.5);
+/* The smallest jump a gym allows, in the person's unit. Plates start at 2.5 kg and go on both sides, and machine
+   stacks and dumbbell pairs move by 5. Only one weight at a time (one light dumbbell, or a plate on a belt) moves by 2.5. */
+function loadStep(name, kg) {
+  const n = String(name || ""), lb = unitW() === "lb";
+  const one = /pull-up|chin-up|dip/i.test(n) || (kg < 20 && !/cable|machine|leg curl|preacher/i.test(n) && /raise|rear delt|curl|one-arm|dumbbell row|goblet|overhead triceps|carry/i.test(n) && !/calf/i.test(n));
+  return (lb ? 2 : 1) * (one ? 2.5 : 5);
+}
+function loadUp(name, kg) { const st = loadStep(name, kg); return fromU((Math.floor(toU(kg) / st + 0.01) + 1) * st); }
+function loadDown(name, kg, aim) { // the real weight nearest to the aim that is lighter than now, or 0 when there is none
+  const st = loadStep(name, kg), v = Math.min(Math.round((toU(kg) * aim) / st), Math.ceil(toU(kg) / st - 0.01) - 1) * st;
+  return v > 0 ? fromU(v) : 0;
+}
 function nextTarget(it, es, asOf) {
   if (isTimed(it)) {
     const ps = planSecs(it.s), z = es[es.length - 1];
@@ -2987,15 +3011,26 @@ function nextTarget(it, es, asOf) {
   // Strength holds for about four weeks without a lift, so: up to three weeks changes nothing,
   // after that repeat the last weight once, and only go lighter after five weeks or more.
   const off = daysAgo(last.d) - (asOf ? daysAgo(asOf) : 0), wks = Math.floor(off / 7);
-  if (off >= 35) return { up: false, kg: loadDown(top * 0.9), why: "after " + wks + " weeks off", text: wt(loadDown(top * 0.9)) + ", " + plan + ", lighter after " + wks + " weeks off" };
+  if (off >= 35) {
+    const kg = loadDown(it.n, top, 0.9);
+    // when the next weight down is a big drop, the same weight for fewer reps is the better restart
+    return kg >= top * 0.8 ? { up: false, kg, why: "after " + wks + " weeks off", text: wt(kg) + ", " + plan + ", lighter after " + wks + " weeks off" }
+      : { up: false, kg: top, reps: pr.lo, why: "after " + wks + " weeks off", text: wt(top) + ", " + pr.sets + " x " + pr.lo + ", easy sets after " + wks + " weeks off" };
+  }
   if (off >= 21 && full && sets.every((s) => s.reps >= pr.hi)) return { up: false, kg: top, reps: pr.hi, text: wt(top) + ", " + plan + ", same weight as last time because it was " + off + " days ago" };
   if (full && sets.every((s) => s.reps >= pr.hi && (s.kg || top) >= top - 0.01)) {
-    const step = unitW() === "lb" ? (toU(top) >= 90 ? 5 : 2.5) / LB : top >= 40 ? 2.5 : 1;
-    const kg = Math.max(roundLoad(top + step), roundLoad(top) + (unitW() === "lb" ? 2.5 / LB : 0.5));
-    return { up: true, kg, text: wt(kg) + ", " + plan };
+    // A big jump on a light lift is earned with reps first: go up once the reps now say the heavier
+    // weight is good for about the low end of the plan, or after 10 reps past the top of it.
+    const kg = loadUp(it.n, top), bw = bodyLoad(it.n), least = Math.min.apply(null, sets.map((s) => s.reps));
+    const ready = (r) => r >= pr.hi + 10 || 30 * (((top + bw) * (1 + r / 30)) / (kg + bw) - 1) >= pr.lo - 1;
+    if (ready(least)) return { up: true, kg, text: wt(kg) + ", " + plan };
+    let goal = least + 1;
+    while (!ready(goal)) goal++;
+    return { up: false, kg: top, reps: least + 1, goal, then: kg, text: wt(top) + ", one more rep than " + sets.map((s) => s.reps).join(", ") + ". The next weight is " + wt(kg) + ", go there after " + goal + " reps in every set" };
   }
   // far below the reps this day asks for: the weight is simply too heavy for it
-  if (repsBest(last, top) < pr.lo * 0.6) return { up: false, kg: loadDown(top * 0.93), why: "to reach " + pr.lo + " reps", text: wt(loadDown(top * 0.93)) + ", " + plan + ", lighter to reach " + pr.lo + " reps" };
+  const less = repsBest(last, top) < pr.lo * 0.6 ? loadDown(it.n, top, 0.93) : 0;
+  if (less) return { up: false, kg: less, why: "to reach " + pr.lo + " reps", text: wt(less) + ", " + plan + ", lighter to reach " + pr.lo + " reps" };
   return { up: false, kg: top, text: wt(top) + ", one more rep than " + sets.map((s) => s.reps).join(", ") + (full ? "" : ", and all " + pr.sets + " sets") };
 }
 function nudgeFor(it, slg) {
@@ -3007,7 +3042,7 @@ function nudgeFor(it, slg) {
   const did = last.sets.filter((s) => s.reps && (s.kg || 0) >= top - 0.01).map((s) => s.reps), least = Math.min.apply(null, did);
   // more weight costs a rep or two: work out how many are left, inside the planned range
   const left = Math.round((((top + bw) * (1 + least / 30)) / (kg + bw) - 1) * 30);
-  const reps = t.reps || (same ? Math.min(Math.max(pr.hi, least), least + 1) : t.up ? Math.max(pr.lo, Math.min(pr.hi, left)) : pr.lo);
+  const reps = t.reps || (same ? Math.min(Math.max(pr.hi, least), least + 1) : t.up ? Math.max(Math.min(pr.lo, Math.max(3, left)), Math.min(pr.hi, left)) : pr.lo);
   if (!kg && last.sets.every((s) => !s.reps || s.reps >= pr.hi)) return `<p class="nudge">Try adding a little weight</p>`;
   return `<p class="nudge">Try ${kg ? fmtGym(kg) + " " + gymUnit() + " x " + reps : reps + " reps"}${t.why ? ", " + t.why : ""}</p>`;
 }
@@ -3056,6 +3091,7 @@ function liftFact(it, inProg, viewed) {
   o.recent = es.slice(viewed ? -8 : -5).map((x) => sessionLine(x, it.n));
   o.trend = liftTrend(es);
   if (t) o.next = t.text;
+  if (last.kg > 0 && !isTimed(it)) o.smallestJump = loadStep(it.n, last.kg) + " " + uLbl();
   if (!isTimed(it)) Object.assign(o, liftDetail(it.n, es));
   if (o.trend === "stuck" || o.trend === "dropping") { const sw = swapOptionsFor(it.n, inProg); if (sw.length) o.swaps = sw; o.fix = isTimed(it) ? "hold the last set 5 to 10 seconds longer than the others" : stuckFix(o, last, sw[0]); }
   return o;
@@ -3146,20 +3182,20 @@ function aiContext() {
   if (state.combat.length) {
     out.combat = Object.assign({}, sg.combat, { recent: state.combat.slice().sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-6).map((x) => x.d.slice(5) + ": " + sportName(x.sport) + " " + x.min + " min" + (x.hr ? ", heart rate " + x.hr : "")) });
   }
-  if (sg.bodyWeight) out.bodyWeight = { latest: wt(sg.bodyWeight.latestKg), changePerWeek: (sg.bodyWeight.changeKgPerWeek > 0 ? "+" : "") + Math.round(toU(sg.bodyWeight.changeKgPerWeek) * 100) / 100 + " " + uLbl(), weighIns: sg.bodyWeight.weighIns };
+  if (sg.bodyWeight) out.bodyWeight = { latest: wt(sg.bodyWeight.latestKg), changePerWeek: Math.abs(sg.bodyWeight.changeKgPerWeek) < 0.1 ? "steady" : (sg.bodyWeight.changeKgPerWeek > 0 ? "+" : "") + Math.round(toU(sg.bodyWeight.changeKgPerWeek) * 10) / 10 + " " + uLbl(), weighIns: sg.bodyWeight.weighIns };
   const log = (state.adviceLog || []).filter((a) => a && a.d && daysAgo(a.d) <= 21);
   if (log.length) { const sig = progSig(); out.previousAdvice = log.map((a) => Object.assign({ date: a.d, session: a.s, said: a.t }, a.p && a.p !== sig ? { planChangedSince: true } : {})); }
   return out;
 }
 // What the coach looked at, for the person to check.
 function contextLines(p) {
-  const L = [];
-  p.lifts.filter((x) => x.inViewedSession && x.trend).forEach((x) => L.push(x.exercise + ": " + x.trend + (x.next ? ". Next " + x.next : "") + "."));
-  p.lifts.filter((x) => !x.inViewedSession && (x.trend === "stuck" || x.trend === "dropping")).slice(0, 4).forEach((x) => L.push(x.exercise + ": " + x.trend + "."));
+  const L = [], say = (x) => (x.trend === "early" ? "logged " + (x.timesLogged === 1 ? "once" : x.timesLogged + " times") + ", too early for a trend" : x.trend === "unclear" ? "reps not logged yet" : x.trend);
+  p.lifts.filter((x) => x.inViewedSession && x.trend).forEach((x) => L.push(x.exercise + ": " + say(x) + (x.next ? ". Next " + x.next : "") + "."));
+  p.lifts.filter((x) => !x.inViewedSession && (x.trend === "stuck" || x.trend === "dropping")).slice(0, 4).forEach((x) => L.push(x.exercise + ": " + x.trend + (x.fix ? ". Fix: " + x.fix : "") + "."));
   if (p.running && p.running.readiness) { const r = p.running.readiness; L.push("Runs: " + r.kmInLast4FinishedWeeks.join(", ") + " km in the last 4 weeks. Ready for about " + r.weekTheyAreReadyForKm + " km a week and " + r.longestRunTheyAreReadyForKm + " km in one run."); }
-  if (p.running) L.push("Running: " + (p.running.weekSoFarKm || 0) + " of " + p.running.weeklyGoalKm + " km this week.");
+  if (p.running && p.running.weeklyGoalKm) L.push("Running: " + (p.running.weekSoFarKm || 0) + " of " + p.running.weeklyGoalKm + " km this week.");
   if (p.combat) L.push("Combat: " + p.combat.minutesThisWeek + " min this week, " + p.combat.minutesLastWeek + " last week.");
-  if (p.bodyWeight) L.push("Body weight: " + p.bodyWeight.latest + ", " + p.bodyWeight.changePerWeek + " a week.");
+  if (p.bodyWeight) L.push("Body weight: " + p.bodyWeight.latest + ", " + (p.bodyWeight.changePerWeek === "steady" ? "steady" : p.bodyWeight.changePerWeek + " a week") + ".");
   if (p.previousAdvice) L.push("Its own advice from " + p.previousAdvice.map((a) => fmtDate(a.date)).join(", ") + ".");
   if (p.note) L.push("Your note: " + p.note);
   return L;
@@ -3280,7 +3316,7 @@ function insightCard() {
   return `<section class="hcard">` + (it ? `<p class="hd ah">${esc(li.session)}, ${fmtDate(li.at)}</p>` + (li.sig && li.sig !== progSig() ? STALE : "") + answerHtml(it.text) : `<div class="ans"><h3>Ask about ${esc(now)}</h3><p class="hd">It reads your lifts, runs, combat and what it told you last time.</p></div>`) +
     `<button type="button" class="${it ? "btn2" : "btn"} gbtn" data-insight="1"${aiBusy.coach ? " disabled" : ""}>${aiBusy.coach ? "Thinking..." : it ? (same ? "Ask again" : "Get advice for " + esc(now)) : "Get advice"}</button>` +
     (aiMsgs.coach ? `<p class="hd" role="status">${esc(aiMsgs.coach)}</p>` : "") +
-    (li && li.basis && li.basis.length ? `<details class="fold"><summary>What it looked at</summary>${li.basis.map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
+    (li && li.basis && li.basis.length ? `<details class="fold"><summary>What it looked at</summary>${li.basis.filter((l) => l.indexOf("undefined") < 0).map((l) => `<p class="hd">${esc(l)}</p>`).join("")}</details>` : "") + `</section>`;
 }
 const SCIENCE = [
   ["One long jump is the risk", "In 5,205 runners, injuries rose when a single run went more than 10 percent past the longest run of the last 30 days.", "https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110", "BJSM 2025"],
@@ -4661,10 +4697,6 @@ function targetReps(it, i) {
   const r = l && l.sets && l.sets[i] ? l.sets[i].reps : null;
   return r || planTop(it);
 }
-function weightStep(kg) {
-  if (unitW() === "lb") return (toU(kg || 0) >= 40 ? 5 : 2.5) / LB;
-  return kg >= 20 ? 2.5 : kg >= 10 ? 1 : 0.5;
-}
 // A gym may label plates in the other unit. The workout screen can use it for the day; everything is still saved and shown elsewhere in the chosen unit.
 const GYM_UNIT_KEY = "training:gymunit";
 let gymFlip = "";
@@ -4682,10 +4714,8 @@ function otherUnit(kg) {
   return kg > 0 ? Math.round((lb ? kg : kg * LB) * 2) / 2 + " " + u : u;
 }
 function stepGym(kg, dir) {
-  if (gymUnit() === unitW()) return kg + dir * weightStep(dir < 0 ? kg - 0.001 : kg);
-  // converted weights are rarely round, so go to the next round number
-  const v = toGym(kg), x = dir < 0 ? v - 0.05 : v + 0.05;
-  const st = gymUnit() === "lb" ? (x >= 40 ? 5 : 2.5) : x >= 20 ? 2.5 : x >= 10 ? 1 : 0.5;
+  // always to the next round number, in steps of the smallest plate. Anything else can be typed.
+  const v = toGym(kg), x = dir < 0 ? v - 0.05 : v + 0.05, st = gymUnit() === "lb" && x >= 40 ? 5 : 2.5;
   return fromGym((dir > 0 ? Math.floor(x / st) + 1 : Math.ceil(x / st) - 1) * st);
 }
 function setFocusWeight(kg) {
@@ -5641,8 +5671,11 @@ function mergeState(loc, remote) {
     lh.e.forEach((x) => { if (!rh.e.some((y) => y.d === x.d)) rh.e.push(x); });
     rh.e.sort((p, q) => (p.d < q.d ? -1 : 1));
   });
-  loc.body.forEach((x) => { if (!out.body.some((y) => y.w === x.w)) out.body.push(x); });
-  out.body.sort((p, q) => (p.d < q.d ? -1 : 1));
+  const bid = (x) => x.id || x.d + (x.t ? "T" + x.t : "");
+  loc.body.forEach((x) => { if (!out.body.some((y) => bid(y) === bid(x))) out.body.push(x); });
+  out.body.sort((p, q) => (bid(p) < bid(q) ? -1 : 1));
+  if (loc.early) out.early = Object.assign({}, loc.early, out.early);
+  if (out.restOff === undefined && loc.restOff !== undefined) out.restOff = loc.restOff;
   loc.runs.forEach((x) => { if (!out.runs.some((y) => y.id === x.id)) out.runs.push(x); });
   out.runs.sort((p, q) => p.id - q.id);
   (loc.combat || []).forEach((x) => { if (!out.combat.some((y) => y.id === x.id)) out.combat.push(x); });
@@ -5949,6 +5982,8 @@ async function boot() {
 
 setInterval(() => { if (user && document.visibilityState === "visible") loadInbox(); }, 90000);
 
+started = true;
+window.appUp = true;
 boot();
 </script>
 </body>
